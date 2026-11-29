@@ -11,16 +11,17 @@ export interface CollideNode {
  * extents overlap, counting `margin` px between them; the pair is pushed apart along the axis where
  * the overlap is smaller, by half the overlap each.
  *
- * The positions are corrected directly, as d3's own collision force does, and the correction does not
- * fade with the simulation's cooling: a pair that overlaps is separated at every tick, so the labels
- * do not end up on top of each other when the layout settles. The check is O(n²): fine up to a few
- * thousand nodes (OQ-28 decides whether culling is needed on top).
+ * The correction is applied directly to the positions, as d3's own collision force does. It runs
+ * `passes` times per tick: one pass can move a node into a neighbour, so a dense cluster needs a
+ * few passes to settle. The correction does not fade with the simulation's cooling, so a pair that
+ * overlaps is separated at every tick. The check is O(passes · n²): fine up to a few thousand
+ * nodes (OQ-28 decides whether culling is needed on top).
  *
  * The shape follows the d3 force protocol: a function, with `initialize` to receive the nodes.
  */
-export function boxCollisionForce(margin = 8) {
+export function boxCollisionForce(margin = 8, passes = 4) {
   let nodes: CollideNode[] = [];
-  const force = (): void => {
+  const pass = (): void => {
     for (let i = 0; i < nodes.length; i += 1) {
       const a = nodes[i];
       if (!a) continue;
@@ -43,6 +44,9 @@ export function boxCollisionForce(margin = 8) {
         }
       }
     }
+  };
+  const force = (): void => {
+    for (let round = 0; round < passes; round += 1) pass();
   };
   force.initialize = (list: CollideNode[]): void => {
     nodes = list;
