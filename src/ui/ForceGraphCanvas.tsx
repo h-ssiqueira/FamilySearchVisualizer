@@ -12,7 +12,7 @@ import { themeStore } from './theme';
 const NODE_RADIUS = 9;
 const LABEL_GAP = 4;
 const LABEL_LINE = 14;
-const LABEL_MAX_WIDTH = 150;
+const LABEL_MAX_WIDTH = 120;
 /**
  * The box the collision force keeps free around each person: as wide as the longest label, and as
  * high as the circle plus one line of text. A box that is only as wide as the circle lets the labels
@@ -20,6 +20,11 @@ const LABEL_MAX_WIDTH = 150;
  */
 const COLLIDE_WIDTH = LABEL_MAX_WIDTH;
 const COLLIDE_HEIGHT = 2 * NODE_RADIUS + LABEL_GAP + LABEL_LINE;
+/**
+ * The simulation keeps running for this long at most, so that the collision has time to settle a
+ * dense cluster (the library stops earlier by default).
+ */
+const COOLDOWN_MS = 60000;
 const FILL = { male: '#7ea6e0', female: '#ea6b66', unknown: '#b3b3b3' } as const;
 const STROKE = { male: '#2f5d9e', female: '#9a3b37', unknown: '#555555' } as const;
 const SYMBOL = { male: '\u2642', female: '\u2640', unknown: '?' } as const;
@@ -81,6 +86,7 @@ interface GraphHandle {
   linkWidth(width: (link: object) => number): GraphHandle;
   linkLineDash(dash: (link: object) => number[]): GraphHandle;
   linkLabel(label: (link: object) => string): GraphHandle;
+  cooldownTime(ms: number): GraphHandle;
   onNodeClick(handler: (node: object) => void): GraphHandle;
   d3Force(name: string): unknown;
   d3Force(name: string, force: unknown): GraphHandle;
@@ -203,6 +209,7 @@ export function ForceGraphCanvas({
       )
       .linkLineDash(() => [])
       .linkLabel((link) => marriageText(link as PaintedLink))
+      .cooldownTime(COOLDOWN_MS)
       .onNodeClick((node) => onSelectRef.current((node as PaintedNode).id))
       // Keeps the circles and their labels apart (OQ-27 gap, design section 4).
       .d3Force('collide', boxCollisionForce());

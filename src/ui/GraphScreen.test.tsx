@@ -35,6 +35,9 @@ vi.mock('force-graph', () => {
     linkLabel(): this {
       return this;
     }
+    cooldownTime(): this {
+      return this;
+    }
     onNodeClick(): this {
       return this;
     }
