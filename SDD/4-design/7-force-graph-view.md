@@ -26,17 +26,19 @@ A free force simulation (the library's default, `d3-force`) with four forces:
 1. **Link force:** each parent-child link has a target distance of **200 px**; the marriage link is shorter, **120 px**, so the partners sit close together. Longer parent-child links keep the names of a generation from overlapping.
 2. **Couple force:** the two partners of a couple are pulled together by the marriage link.
 3. **Charge:** people repel each other with a strength of **-300** (the library default is -30), so that unrelated people do not crowd each other.
-4. **Collision:** a box collision force (`boxCollisionForce` in `src/graph/collide.ts`) keeps two people apart. Each person's box is **150 px wide** (the longest label, `COLLIDE_WIDTH`) and **36 px high** (the circle plus one line of text, `COLLIDE_HEIGHT`), so a neighbour's name cannot sit on top of it. When two boxes overlap, each is moved by half the overlap along the axis where the overlap is smaller. The correction is applied to the positions at every tick, as d3's own collision force does, and does not fade as the simulation cools; otherwise pairs that overlap at the end would stay overlapped. The check is O(n²); culling (OQ-28) is the next step if it is too slow.
+4. **Collision:** a box collision force (`boxCollisionForce` in `src/graph/collide.ts`) keeps two people apart. Each person's box is **120 px wide** (the label width, `COLLIDE_WIDTH`) and **36 px high** (the circle plus one line of text, `COLLIDE_HEIGHT`), so a neighbour's name cannot sit on top of it. When two boxes overlap, each is moved by half the overlap along the axis where the overlap is smaller. The correction runs **4 passes per tick** (one pass can push a node into a neighbour; a dense cluster needs a few), is applied to the positions as d3's own collision force does, and does not fade as the simulation cools. The check is O(passes · n²); culling (OQ-28) is the next step if it is too slow.
 
-The values are a first setting for a tree of about 200 people. They are constants in `src/ui/ForceGraphCanvas.tsx`, so they can be tuned on a real tree without changing the structure.
+The simulation is allowed to cool for **at most 60 s** (`COOLDOWN_MS`); the library stops earlier by default, and a stop before the boxes have settled leaves overlaps behind.
+
+The values are a first setting for a tree of about 200 people. They are constants in `src/ui/ForceGraphCanvas.tsx` and `src/graph/collide.ts`, so they can be tuned on a real tree without changing the structure.
 
 There is no force towards a generation row. Ancestors may end up beside their descendants; the connection rules, not the position, carry the relations. The tree page keeps the ordered view.
 
-The simulation runs until it cools down and then stops; dragging a node reheats it for that node only.
+Dragging a node reheats the simulation for that node only.
 
 ## 5. Rendering
 - Each person is a circle of radius 9 px, filled with the gender colour (blue, pink or grey) and outlined in a darker shade of the same colour. The gender is also shown by the symbol in the label (NFR-06).
-- The label is written under the circle: the gender symbol, the name, and the repeat symbol for a repeated ancestor. It is cut with an ellipsis at 150 px. A person with unexpected or unavailable data has a white circle with a dashed outline, and the note is written after the name. The state is therefore shown by shape and text, not by colour alone (NFR-06).
+- The label is written under the circle: the gender symbol, the name, and the repeat symbol for a repeated ancestor. It is cut with an ellipsis at 120 px. A person with unexpected or unavailable data has a white circle with a dashed outline, and the note is written after the name. The state is therefore shown by shape and text, not by colour alone (NFR-06).
 - Links: a parent-child link is 1.5 px in the line colour; a marriage link is 3.5 px in the accent colour. Both are solid straight lines, so the marriage is told apart by its width and colour. The marriage link shows the date and place (section 3).
 - The colours follow the theme: the label colour (`--text`), the line colour (`--line`) and the accent colour (`--accent`) are read again whenever the theme changes (FR-35).
 - The canvas is redrawn by the library; React does not re-render on each tick. The graph is a child component that owns the library instance and updates it only when the data changes.
@@ -52,7 +54,7 @@ The simulation runs until it cools down and then stops; dragging a node reheats 
 | Layer | Change | Dependency rule |
 |-------|--------|-----------------|
 | `src/graph/` | pure functions: `FamilyView` to nodes and links; node text; the collision force | imports `domain` and `tree` only |
-| `src/ui/GraphScreen.tsx`, `ForceGraphCanvas.tsx` | the page and the library instance; the accessible list; the spacing, link and collision constants | `ui` may import `graph` and `tree` |
+| `src/ui/GraphScreen.tsx`, `ForceGraphCanvas.tsx` | the page and the library instance; the accessible list; the spacing, link, collision and cooldown constants | `ui` may import `graph` and `tree` |
 | `src/App.tsx` | route `#/graph`, loaded with `lazy()` | unchanged rules |
 | `src/ui/TreeScreen.tsx` | link to the graph page | unchanged |
 
@@ -76,8 +78,8 @@ Canvas output is not readable by assistive technology, so the accessible list (F
 
 ## 10. Performance
 - The graph must stay responsive with the first batch (proposed: 4 generations, up to 31 people in V1) and with V3. Measure with 300 and 1,000 people (TC-90).
-- The simulation cools down; a large graph is not re-simulated on every render.
-- The collision force is O(n²). If it is too slow at 1,000 people, add a spatial index for the collision and a viewport check in the node painter (OQ-28).
+- The simulation cools down, within 60 s at most; a large graph is not re-simulated on every render.
+- The collision force is O(passes · n²). If it is too slow at 1,000 people, add a spatial index for the collision and a viewport check in the node painter (OQ-28).
 - A larger spacing makes the graph wider, so panning and zooming matter more. The spacing values are checked together with TC-90.
 
 ## 11. Risks
@@ -88,14 +90,14 @@ Canvas output is not readable by assistive technology, so the accessible list (F
 | R-G3 | Third-party library is abandoned or changes its API | Pinned version; the library is used through one interface (`GraphHandle`) in `ForceGraphCanvas.tsx` |
 | R-G4 | Text on canvas is blurry on high-density screens | Draw with the device pixel ratio (library option, checked in testing) |
 | R-G5 | The version pin does not exist on npm, or the lock file is out of sync | Section 7: `npm view`, then `npm install` and `npm ci` before commit |
-| R-G6 | Long names overlap on dense graphs | The labels are cut at 150 px; the collision box is as wide as the label and its correction is applied at every tick; hover shows the full name |
+| R-G6 | Long names overlap on dense graphs | The labels are cut at 120 px; the collision box is as wide as the label, corrected in 4 passes per tick, and the simulation may cool for up to 60 s; hover shows the full name |
 | R-G7 | A larger spacing makes the graph too wide to see at once | Pan and zoom; the initial zoom fits the graph; the tree page remains for the detailed reading |
 | R-G8 | Parent-child and marriage lines look alike at a small size | Different width (1.5 px and 3.5 px) and colour (line and accent); the marriage line carries the date and place |
 
 ## 12. Open questions
 | ID | Question | Status |
 |----|----------|--------|
-| OQ-27 | Distances of the link and couple forces, the charge strength, and the collision box. | **Decided for the first version:** 200 px parent-child, 120 px marriage, charge -300, collision box 150 x 36 px. Tune on a real tree of about 200 people |
+| OQ-27 | Distances of the link and couple forces, the charge strength, the collision box and the cooldown. | **Decided for the first version:** 200 px parent-child, 120 px marriage, charge -300, collision box 120 x 36 px, 4 collision passes per tick, cooldown up to 60 s. Tune on a real tree of about 200 people |
 | OQ-28 | Viewport culling and a spatial index for the collision force: needed at 1,000 people, or not? | Open, decide after measuring (TC-90) |
 | OQ-29 | Layout: generations forced into rows, or free? | **Decided: free force layout**, with the same connection rules |
 | OQ-30 | Export from the graph page (PNG of the canvas). | **Decided: after the first implementation**; PNG implemented (section 6) |
