@@ -5,31 +5,34 @@ import { DEFAULT_LOCALE, setLocale } from '@/i18n';
 import type { Services } from '@/services';
 import { GraphScreen } from './GraphScreen';
 
-/** The library needs a real canvas, which jsdom does not have: its chainable methods are stubbed. */
-vi.mock('force-graph', () => {
-  class FakeForceGraph {
+/** The library needs a real WebGL canvas, which jsdom does not have: its chainable methods are stubbed. */
+vi.mock('3d-force-graph', () => {
+  class FakeForceGraph3D {
     width(): this {
       return this;
     }
     height(): this {
       return this;
     }
-    nodeCanvasObjectMode(): this {
-      return this;
-    }
-    nodeCanvasObject(): this {
+    backgroundColor(): this {
       return this;
     }
     nodeLabel(): this {
+      return this;
+    }
+    nodeColor(): this {
+      return this;
+    }
+    nodeThreeObjectExtend(): this {
+      return this;
+    }
+    nodeThreeObject(): this {
       return this;
     }
     linkColor(): this {
       return this;
     }
     linkWidth(): this {
-      return this;
-    }
-    linkLineDash(): this {
       return this;
     }
     linkLabel(): this {
@@ -41,6 +44,12 @@ vi.mock('force-graph', () => {
     onNodeClick(): this {
       return this;
     }
+    onEngineStop(): this {
+      return this;
+    }
+    zoomToFit(): this {
+      return this;
+    }
     d3Force(): this {
       return this;
     }
@@ -49,7 +58,15 @@ vi.mock('force-graph', () => {
     }
     _destructor(): void {}
   }
-  return { default: FakeForceGraph };
+  return { default: FakeForceGraph3D };
+});
+
+/** The label sprite is a canvas texture in the browser; in the test it is a plain object. */
+vi.mock('three-spritetext', () => {
+  class FakeSpriteText {
+    position = { x: 0, y: 0, z: 0 };
+  }
+  return { default: FakeSpriteText };
 });
 
 const ref = (id: string, gender: Gender = 'unknown'): PersonRef => ({
