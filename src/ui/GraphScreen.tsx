@@ -29,6 +29,10 @@ function GraphView({ services, rootId, onSignOut, onExpired }: GraphViewProps) {
     setLevelState(next);
   };
   const [selectedId, setSelectedId] = useState<PersonId | undefined>(undefined);
+  // A request to move the camera. A new nonce asks for the same person again.
+  const [focus, setFocus] = useState<{ id: PersonId; nonce: number } | undefined>(undefined);
+  const requestFocus = (id: PersonId): void =>
+    setFocus((previous) => ({ id, nonce: (previous?.nonce ?? 0) + 1 }));
   const tree = useFamilyTree({
     source: services.source,
     rootId,
@@ -38,6 +42,8 @@ function GraphView({ services, rootId, onSignOut, onExpired }: GraphViewProps) {
   const waitSeconds = useQueueWait(services.queue);
   const data = useMemo(() => (tree.family ? toGraphData(tree.family) : undefined), [tree.family]);
   const selected = data?.nodes.find((node) => node.id === selectedId)?.card;
+  const rootCard = data?.nodes.find((node) => node.id === rootId)?.card;
+  const rootName = rootCard ? cardLines(rootCard.person).name : '';
   const onSelect = (id: PersonId): void =>
     setSelectedId((current) => (current === id ? undefined : id));
 
@@ -74,10 +80,21 @@ function GraphView({ services, rootId, onSignOut, onExpired }: GraphViewProps) {
               data={data}
               selectedId={selectedId}
               onSelect={onSelect}
+              focus={focus}
               label={t('graph.canvas')}
               exportLabel={t('graph.exportPng')}
               noteText={(note) => t(`card.${note}`)}
             />
+            {rootName !== '' ? (
+              <button
+                type="button"
+                className="button"
+                onClick={() => requestFocus(rootId)}
+                style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}
+              >
+                {t('graph.toRoot', { name: rootName })}
+              </button>
+            ) : null}
           </div>
           <section aria-label={t('graph.listHeading')} style={{ width: '14rem', overflow: 'auto' }}>
             <h2 style={{ fontSize: '1rem' }}>{t('graph.listHeading')}</h2>
@@ -100,12 +117,21 @@ function GraphView({ services, rootId, onSignOut, onExpired }: GraphViewProps) {
             </ul>
           </section>
           {selected ? (
-            <PersonPanel
-              key={selected.id}
-              person={selected.person}
-              source={services.source}
-              onClose={() => setSelectedId(undefined)}
-            />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="button"
+                onClick={() => requestFocus(selected.id)}
+              >
+                {t('graph.focus', { name: cardLines(selected.person).name })}
+              </button>
+              <PersonPanel
+                key={selected.id}
+                person={selected.person}
+                source={services.source}
+                onClose={() => setSelectedId(undefined)}
+              />
+            </div>
           ) : null}
         </div>
       ) : (

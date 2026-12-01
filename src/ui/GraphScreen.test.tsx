@@ -50,6 +50,9 @@ vi.mock('3d-force-graph', () => {
     zoomToFit(): this {
       return this;
     }
+    cameraPosition(): this {
+      return this;
+    }
     d3Force(): this {
       return this;
     }
@@ -142,6 +145,17 @@ describe('GraphScreen (FR-40, FR-44, FR-45)', () => {
     expect(
       await screen.findByRole('complementary', { name: 'Details of F Example' }),
     ).toBeInTheDocument();
+  });
+
+  it('offers a button to focus the camera on the selected person, beside the panel (FR-44)', async () => {
+    render(<GraphScreen services={fakeServices()} onSignOut={vi.fn()} onExpired={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'F Example' }));
+    expect(await screen.findByRole('button', { name: 'Focus on F Example' })).toBeInTheDocument();
+  });
+
+  it('offers a button to go back to the main person, the root of the tree (FR-44)', async () => {
+    render(<GraphScreen services={fakeServices()} onSignOut={vi.fn()} onExpired={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Back to R Example' })).toBeInTheDocument();
   });
 
   it('links back to the tree page', async () => {
