@@ -47,6 +47,11 @@ interface PaintedLink {
   event?: LifeEvent;
 }
 
+/** The label sprite, as the library draws it; its position is set by this page. */
+interface PositionedSprite {
+  position: { y: number };
+}
+
 /** The marriage shows its date and place, as on the tree (TC-65). In 3D it is shown on hover. */
 function marriageText(link: PaintedLink): string {
   if (link.kind !== 'marriage') return '';
@@ -156,7 +161,7 @@ export function ForceGraphCanvas({
           labelOf((node as PaintedNode).card, (note) => noteTextRef.current(note)),
           LABEL_HEIGHT,
           textColorRef.current,
-        );
+        ) as unknown as PositionedSprite;
         sprite.position.y = -LABEL_OFFSET;
         return sprite;
       })
