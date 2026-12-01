@@ -6,7 +6,7 @@ Status: **Implemented, not executed.** The graph is a 3D network drawn with WebG
 A second page shows the people and relations of the tree as a 3D force-directed network, drawn in WebGL with the library [`3d-force-graph`](https://github.com/vasturiano/3d-force-graph) (MIT licence, built on `three.js` and `d3-force-3d`). The graph is for seeing how relatives connect in space; the tree page remains the reference for reading the pedigree with full cards.
 
 ## 2. Scope
-- In: a route `#/graph` (FR-41); the same views V1, V2 and V3 and the same data as the tree page; a sphere per person with its name beside it (FR-43); the same connection rules as the tree (FR-42); selection, orbit of the camera, zoom and pan (FR-44); an accessible list alternative (FR-45); a separate bundle chunk (OQ-31); a PNG export of the canvas (OQ-30).
+- In: a route `#/graph` (FR-41); the same views V1, V2 and V3 and the same data as the tree page; a sphere per person with its name beside it (FR-43); the same connection rules as the tree (FR-42); selection, camera focus on a person, a button back to the main person, orbit, zoom and pan (FR-44); an accessible list alternative (FR-45); a separate bundle chunk (OQ-31); a PNG export of the canvas (OQ-30).
 - Out (v1): the cards on the graph page (they stay on the tree page); editing; any new FamilySearch request beyond what the tree page already loads (FR-41); saving the layout or the camera position.
 
 ## 3. Data and connection rules
@@ -26,7 +26,7 @@ A free force simulation (the library's default, `d3-force-3d`) with four forces,
 1. **Link force:** each parent-child link has a target distance of **200 units**; the marriage link is shorter, **120 units**, so the partners sit close together.
 2. **Couple force:** the two partners of a couple are pulled together by the marriage link.
 3. **Charge:** people repel each other with a strength of **-300** (the library default is -30), so that unrelated people do not crowd each other.
-4. **Collision:** a sphere collision force (`sphereCollisionForce` in `src/graph/collide.ts`) keeps two people at least `2 x 14 + 6` units apart. A closer pair is pushed apart along the line that joins them, by half the overlap each. As in the 2D version, the correction runs **4 passes per tick** and is applied to the positions, so it does not fade as the simulation cools. The check is O(passes · n²); culling (OQ-28) is the next step if it is too slow.
+4. **Collision:** a sphere collision force (`sphereCollisionForce` in `src/graph/collide.ts`) keeps two people at least `2 x 14 + 6` units apart. A closer pair is pushed apart along the line that joins them, by half the overlap each. The correction runs **4 passes per tick** and is applied to the positions, so it does not fade as the simulation cools. The check is O(passes · n²); culling (OQ-28) is the next step if it is too slow.
 
 The simulation is allowed to cool for **at most 60 s** (`COOLDOWN_MS`). When it stops, the camera is moved to show the whole network (`zoomToFit`, 400 ms). Units are world units of the library, not pixels; the values are constants in `src/ui/ForceGraphCanvas.tsx`, so they can be tuned on a real tree.
 
@@ -40,8 +40,10 @@ There is no force towards a generation row. Ancestors may end up beside their de
 - The scene is redrawn by the library; React does not re-render on each frame. The graph is a child component that owns the library instance and updates it only when the data changes.
 
 ## 6. Interaction
-- **Camera:** the mouse orbits the network, the wheel zooms, and the library's pan controls move it. The camera is set once when the layout settles, and then left to the user.
+- **Camera:** the mouse orbits the network, the wheel zooms, and the library's pan controls move it. The camera is brought to show the whole network when the layout settles, and then left to the user.
 - **Click on a person:** selects them and opens the details panel of the tree page (FR-16). The same selection is kept when the user switches to the tree page.
+- **Focus on a person (FR-44):** a button at the top of the panel, on the right, moves the camera to stand 120 units in front of the person (along the z axis) and looks at them, in 800 ms. The button is shown only while a person is selected.
+- **Back to the main person (FR-44):** a button at the top left of the graph goes back to the root of the tree, the person who started the links. It uses the same focus, so it can be pressed again after the camera has moved away.
 - **Hover:** a person shows the full name (the library's node label); a marriage line shows the date and place (the library's link label). In 3D the marriage date and place are on hover only (OQ-32).
 - **Keyboard and screen readers:** a WebGL canvas cannot be read by assistive technology. Every person is therefore also listed in an accessible list (FR-45); selecting a row selects the person. Moving between people with the arrow keys is not built (see `6-tests/4-accessibility.md`).
 - **Export:** a PNG of the canvas, saved as `family-graph.png` (OQ-30). It contains only the canvas, not the list or the panel. A WebGL canvas may come out blank unless it keeps its drawing buffer; this is to be checked in the browser (TC-80, R-G10).
@@ -50,11 +52,11 @@ There is no force towards a generation row. Ancestors may end up beside their de
 | Layer | Change | Dependency rule |
 |-------|--------|-----------------|
 | `src/graph/` | pure functions: `FamilyView` to nodes and links; node text; the 2D and 3D collision forces | imports `domain` and `tree` only |
-| `src/ui/GraphScreen.tsx`, `ForceGraphCanvas.tsx` | the page and the library instance; the accessible list; the constants | `ui` may import `graph` and `tree` |
+| `src/ui/GraphScreen.tsx`, `ForceGraphCanvas.tsx` | the page and the library instance; the focus requests; the accessible list; the constants | `ui` may import `graph` and `tree` |
 | `src/App.tsx` | route `#/graph`, loaded with `lazy()` | unchanged rules |
 | `src/ui/TreeScreen.tsx` | link to the graph page | unchanged |
 
-**Bundle (OQ-31 decided): separate chunk.** The graph page is loaded with a dynamic `import()` when the route is opened, so the tree page does not download the library or `three.js`. TC-91 checks it.
+**Bundle (OQ-31 decided): separate chunk.** The graph page is loaded with a dynamic `import()` when the route is opened, so the tree page does not download the library or `three.js`. The chunk is large (about 1.5 MB, 400 kB gzipped) because of `three.js`; the warning limit of the build is raised for it (see `vite.config.ts`). TC-91 checks the separation.
 
 **Dependencies:**
 - `3d-force-graph`, pinned to **1.76.3**. It brings `three.js` (any version from 0.118 to below 1.0) and `d3-force-3d` as its own dependencies. The pin comes from the library's published versions; check it with `npm view 3d-force-graph version` before the lock file is regenerated.
@@ -73,7 +75,7 @@ The CI installs with `npm ci` when the lock file exists. A mismatch fails the in
 - The libraries are third-party dependencies: they are covered by Dependabot and `npm audit` in CI, and their versions are pinned. Before adoption, check that the versions are maintained and that their licences (MIT) are accepted.
 
 ## 9. Accessibility (NFR-06)
-A WebGL canvas is not readable by assistive technology, so the accessible list (FR-45) is the alternative. The list is in document order, can be operated with the keyboard, and selects the same person as a click on the canvas. The gender and the state of each person are in the label text, not only in the colour; the marriage date and place are in the hover text.
+A WebGL canvas is not readable by assistive technology, so the accessible list (FR-45) is the alternative. The list is in document order, can be operated with the keyboard, and selects the same person as a click on the canvas. The gender and the state of each person are in the label text, not only in the colour; the marriage date and place are in the hover text. The focus and back-to-main buttons are ordinary buttons with text labels.
 
 ## 10. Performance
 - The graph must stay responsive with the first batch (proposed: 4 generations, up to 31 people in V1) and with V3. Measure with 300 and 1,000 people (TC-90).
@@ -83,16 +85,17 @@ A WebGL canvas is not readable by assistive technology, so the accessible list (
 ## 11. Risks
 | ID | Risk | Mitigation |
 |----|------|------------|
-| R-G1 | A free layout may place ancestors beside their descendants, and in 3D they may hide each other | The connection rules are the same; the tree page keeps the ordered view; the accessible list keeps the order; the camera can orbit |
+| R-G1 | A free layout may place ancestors beside their descendants, and in 3D they may hide each other | The connection rules are the same; the tree page keeps the ordered view; the accessible list keeps the order; the camera can orbit and focus |
 | R-G2 | A WebGL canvas is not accessible | Accessible list (FR-45) |
 | R-G3 | A third-party library is abandoned or changes its API | Pinned versions; the library is used through one interface (`GraphHandle`) in `ForceGraphCanvas.tsx` |
 | R-G4 | Text sprites are blurry on high-density screens | Labels are drawn at a fixed height; check on a high-density screen (TC-98) |
 | R-G5 | A version pin does not exist on npm, or the lock file is out of sync | Section 7: `npm view`, then `npm install` and `npm ci` before commit |
 | R-G6 | Long names overlap on dense graphs | Labels are sprites at fixed size; the collision keeps the spheres apart in 3D; hover shows the full name |
-| R-G7 | A larger spacing makes the graph too wide to see at once | Zoom to fit when the layout settles; orbit and zoom; the tree page remains for the detailed reading |
+| R-G7 | A larger spacing makes the graph too wide to see at once | Zoom to fit when the layout settles; orbit, zoom and the focus button; the tree page remains for the detailed reading |
 | R-G8 | Parent-child and marriage lines look alike at a small size | Different width (1 and 2.5 units) and colour (line and accent); the marriage carries the date and place on hover |
 | R-G9 | WebGL is not available in the browser | The page shows the list of people (FR-45) and a message; the tree page is unaffected |
 | R-G10 | The PNG export of a WebGL canvas comes out blank | Check in the browser (TC-80); if blank, render the scene once before reading the canvas, or drop the PNG from this page |
+| R-G11 | The focus button moves the camera to a point where a person is hidden behind another | The camera stands 120 units in front and a little above; the user can orbit from there; the focus can be pressed again |
 
 ## 12. Open questions
 | ID | Question | Status |
@@ -103,3 +106,4 @@ A WebGL canvas is not readable by assistive technology, so the accessible list (
 | OQ-30 | Export from the graph page (PNG of the canvas). | **Decided: after the first implementation**; PNG implemented (section 6), to be checked (R-G10) |
 | OQ-31 | Bundle: main, or separate chunk? | **Decided: separate chunk** (section 7) |
 | OQ-32 | Marriage date and place in 3D: on hover only (proposed), or always written along the line? | Proposed: hover only, because a text on every line makes the 3D scene unreadable; confirm after the first look |
+| OQ-33 | Distance of the camera when a person is focused (proposed: 120 units). | Open, tune after the first look |
