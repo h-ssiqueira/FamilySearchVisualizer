@@ -35,6 +35,9 @@ const COOLDOWN_MS = 60000;
 const ZOOM_TO_FIT_MS = 400;
 const PARENT_LINK_WIDTH = 1;
 const MARRIAGE_LINK_WIDTH = 2.5;
+/** When the camera is focused on a person, it stands this far from them (world units, FR-44). */
+const FOCUS_DISTANCE = 120;
+const FOCUS_MS = 800;
 
 /** A node as the library hands it back: our data plus the position the library computes. */
 interface PaintedNode {
@@ -45,6 +48,27 @@ interface PaintedNode {
 interface PaintedLink {
   kind: 'parent' | 'marriage';
   event?: LifeEvent;
+}
+
+/** A point in the 3D scene. */
+interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** A node with the position the library has computed for it. */
+interface PositionedNode {
+  id: PersonId;
+  x?: number;
+  y?: number;
+  z?: number;
+}
+
+/** The graph as the library holds it, with the positions of the nodes. */
+interface GraphSnapshot {
+  nodes: PositionedNode[];
+  links: object[];
 }
 
 /** The label sprite, as the library draws it; its position is set by this page. */
@@ -79,8 +103,10 @@ interface GraphHandle {
   onNodeClick(handler: (node: object) => void): GraphHandle;
   onEngineStop(handler: () => void): GraphHandle;
   zoomToFit(ms: number): GraphHandle;
+  cameraPosition(position: Vec3, lookAt: Vec3, transitionMs: number): GraphHandle;
   d3Force(name: string): unknown;
   d3Force(name: string, force: unknown): GraphHandle;
+  graphData(): GraphSnapshot;
   graphData(data: { nodes: object[]; links: object[] }): GraphHandle;
   _destructor(): void;
 }
@@ -111,6 +137,8 @@ interface ForceGraphCanvasProps {
   data: GraphData;
   selectedId?: PersonId;
   onSelect: (id: PersonId) => void;
+  /** A request to move the camera to a person. A new `nonce` makes the same person focus again. */
+  focus?: { id: PersonId; nonce: number };
   label: string;
   exportLabel: string;
   noteText: (note: 'unexpected' | 'unavailable') => string;
@@ -125,6 +153,7 @@ export function ForceGraphCanvas({
   data,
   selectedId,
   onSelect,
+  focus,
   label,
   exportLabel,
   noteText,
@@ -227,6 +256,22 @@ export function ForceGraphCanvas({
       links: data.links.map((link) => ({ ...link })),
     });
   }, [data]);
+
+  // Moves the camera to the person asked for, from the side and a little above the sphere (FR-44).
+  useEffect(() => {
+    if (!focus) return;
+    const handle = handleRef.current;
+    if (!handle) return;
+    const snapshot = handle.graphData() as Partial<GraphSnapshot> | undefined;
+    const node = snapshot?.nodes?.find((candidate) => candidate.id === focus.id);
+    if (!node) return;
+    const target: Vec3 = { x: node.x ?? 0, y: node.y ?? 0, z: node.z ?? 0 };
+    handle.cameraPosition(
+      { x: target.x, y: target.y, z: target.z + FOCUS_DISTANCE },
+      target,
+      FOCUS_MS,
+    );
+  }, [focus]);
 
   /** Saves what is on the canvas as a PNG (FR-22, OQ-30). The canvas is the only thing in it. */
   const exportPng = (): void => {
