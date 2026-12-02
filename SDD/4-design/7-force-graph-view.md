@@ -35,6 +35,7 @@ There is no force towards a generation row. Ancestors may end up beside their de
 ## 5. Rendering
 - Each person is a sphere in the library's default shape, coloured by gender: blue, pink or grey. The gender is also shown by the symbol in the label (NFR-06).
 - The label is a text sprite written under the sphere: the gender symbol, the name and, for a repeated ancestor, the repeat symbol. A text sprite always faces the camera. A person with unexpected or unavailable data is drawn as a white sphere, and the note is written after the name. The state is shown by text and by the colour white, not by colour alone (NFR-06).
+- Labels are not cut in 3D: a long name is written in full, and the hover text is the same name (TC-100).
 - Links: a parent-child link is 1 unit wide in the line colour; a marriage link is 2.5 units wide in the accent colour. Both are straight lines, so the marriage is told apart by its width and colour.
 - The background is transparent, so the page background shows through. Text, line and accent colours follow the theme (`--text`, `--line`, `--accent`), read again whenever the theme changes (FR-35).
 - The scene is redrawn by the library; React does not re-render on each frame. The graph is a child component that owns the library instance and updates it only when the data changes.
@@ -56,7 +57,9 @@ There is no force towards a generation row. Ancestors may end up beside their de
 | `src/App.tsx` | route `#/graph`, loaded with `lazy()` | unchanged rules |
 | `src/ui/TreeScreen.tsx` | link to the graph page | unchanged |
 
-**Bundle (OQ-31 decided): separate chunk.** The graph page is loaded with a dynamic `import()` when the route is opened, so the tree page does not download the library or `three.js`. The chunk is large (about 1.5 MB, 400 kB gzipped) because of `three.js`; the warning limit of the build is raised for it (see `vite.config.ts`). TC-91 checks the separation.
+**Bundle (OQ-31 decided): separate chunk.** The graph page is loaded with a dynamic `import()` when the route is opened, so the tree page does not download the library or `three.js`. TC-91 checks the separation.
+
+**Build size (pending decision).** The graph chunk is about 1.5 MB (about 400 kB gzipped), because of `three.js`, and the build warns that some chunks are larger than 500 kB. Two options are open, and neither is applied yet: raise the warning limit (`build.chunkSizeWarningLimit`), or split `three.js` into its own chunk (`manualChunks`). Either one is a decision for the author; until then, the build keeps the warning.
 
 **Dependencies:**
 - `3d-force-graph`, pinned to **1.76.3**. It brings `three.js` (any version from 0.118 to below 1.0) and `d3-force-3d` as its own dependencies. The pin comes from the library's published versions; check it with `npm view 3d-force-graph version` before the lock file is regenerated.
@@ -90,12 +93,13 @@ A WebGL canvas is not readable by assistive technology, so the accessible list (
 | R-G3 | A third-party library is abandoned or changes its API | Pinned versions; the library is used through one interface (`GraphHandle`) in `ForceGraphCanvas.tsx` |
 | R-G4 | Text sprites are blurry on high-density screens | Labels are drawn at a fixed height; check on a high-density screen (TC-98) |
 | R-G5 | A version pin does not exist on npm, or the lock file is out of sync | Section 7: `npm view`, then `npm install` and `npm ci` before commit |
-| R-G6 | Long names overlap on dense graphs | Labels are sprites at fixed size; the collision keeps the spheres apart in 3D; hover shows the full name |
+| R-G6 | Long names overlap on dense graphs | Labels are sprites at fixed size and not cut (TC-100); the collision keeps the spheres apart in 3D; hover shows the full name |
 | R-G7 | A larger spacing makes the graph too wide to see at once | Zoom to fit when the layout settles; orbit, zoom and the focus button; the tree page remains for the detailed reading |
 | R-G8 | Parent-child and marriage lines look alike at a small size | Different width (1 and 2.5 units) and colour (line and accent); the marriage carries the date and place on hover |
 | R-G9 | WebGL is not available in the browser | The page shows the list of people (FR-45) and a message; the tree page is unaffected |
 | R-G10 | The PNG export of a WebGL canvas comes out blank | Check in the browser (TC-80); if blank, render the scene once before reading the canvas, or drop the PNG from this page |
 | R-G11 | The focus button moves the camera to a point where a person is hidden behind another | The camera stands 120 units in front and a little above; the user can orbit from there; the focus can be pressed again |
+| R-G12 | The chunk of the graph is large, and the build warns about it | Section 7: a decision is pending (warning limit, or a separate chunk for `three.js`) |
 
 ## 12. Open questions
 | ID | Question | Status |
@@ -107,3 +111,4 @@ A WebGL canvas is not readable by assistive technology, so the accessible list (
 | OQ-31 | Bundle: main, or separate chunk? | **Decided: separate chunk** (section 7) |
 | OQ-32 | Marriage date and place in 3D: on hover only (proposed), or always written along the line? | Proposed: hover only, because a text on every line makes the 3D scene unreadable; confirm after the first look |
 | OQ-33 | Distance of the camera when a person is focused (proposed: 120 units). | Open, tune after the first look |
+| OQ-34 | Build size: raise the chunk-size warning limit, or split `three.js` into its own chunk? (R-G12) | **Pending decision by the author**; the build keeps the warning until then |
