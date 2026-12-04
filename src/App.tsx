@@ -1,11 +1,9 @@
-import { useMemo } from 'react';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { startLogin, useToken } from '@/auth';
+import { useToken } from '@/auth';
 import type { AppConfig, ConfigResult } from '@/config';
 import { useT } from '@/i18n';
-import { useRelayState } from '@/relay/relayStore';
-import { createServices, type ServiceOptions, type Services } from '@/services';
+import { createServices, type Services } from '@/services';
 import { expireSession, isSessionExpired, signOut } from '@/state';
 import { ConfigError } from '@/ui/ConfigError';
 import { LoginScreen } from '@/ui/LoginScreen';
@@ -19,14 +17,12 @@ const GraphScreen = lazy(() =>
 interface AppProps {
   configResult: ConfigResult;
   /** Replaceable in tests. */
-  createServices?: (config: AppConfig, options: ServiceOptions) => Services;
+  createServices?: (config: AppConfig) => Services;
 }
 
 interface AuthenticatedProps {
   config: AppConfig;
-  factory: (config: AppConfig, options: ServiceOptions) => Services;
-  transport?: typeof fetch;
-  requireToken: boolean;
+  factory: (config: AppConfig) => Services;
   page: 'tree' | 'graph';
 }
 
@@ -34,12 +30,9 @@ interface AuthenticatedProps {
  * Both pages share one set of services, so the cache and the queue serve both (FR-41). The view
  * level is kept in the view store, so the two pages show the same level.
  */
-function Authenticated({ config, factory, transport, requireToken, page }: AuthenticatedProps) {
+function Authenticated({ config, factory, page }: AuthenticatedProps) {
   const t = useT();
-  const services = useMemo(
-    () => factory(config, { transport, requireToken }),
-    [config, factory, transport, requireToken],
-  );
+  const services = useMemo(() => factory(config), [config, factory]);
   if (page === 'graph') {
     return (
       <Suspense
@@ -56,31 +49,16 @@ function Authenticated({ config, factory, transport, requireToken, page }: Authe
   return <TreeScreen services={services} onSignOut={signOut} onExpired={expireSession} />;
 }
 
-/**
- * A typed token (fallback) wins. Otherwise a connected relay signs the app in: its tab carries
- * the user's session, so no token is needed (SDD FR-02, FR-34).
- */
+/** The app signs in with the access token the user provides (SDD FR-02). Without it, the login screen. */
 export function App({ configResult, createServices: factory = createServices }: AppProps) {
   const t = useT();
   const token = useToken();
-  const relay = useRelayState();
 
   if (!configResult.ok) return <ConfigError missing={configResult.missing} />;
   const { config } = configResult;
 
-  const connection = token === null && relay.status === 'connected' ? relay.connection : undefined;
-  const signedIn = token !== null || connection !== undefined;
+  const signedIn = token !== null;
   const expired = !signedIn && isSessionExpired();
-
-  const signedInAt = (page: 'tree' | 'graph') => (
-    <Authenticated
-      config={config}
-      factory={factory}
-      transport={connection?.fetch}
-      requireToken={connection === undefined}
-      page={page}
-    />
-  );
 
   return (
     <Routes>
@@ -88,7 +66,7 @@ export function App({ configResult, createServices: factory = createServices }: 
         path="/"
         element={
           signedIn ? (
-            signedInAt('tree')
+            <Authenticated config={config} factory={factory} page="tree" />
           ) : (
             <>
               {expired ? (
@@ -96,12 +74,21 @@ export function App({ configResult, createServices: factory = createServices }: 
                   {t('login.expired')}
                 </p>
               ) : null}
-              <LoginScreen onSignIn={() => startLogin(config.loginUrl)} />
+              <LoginScreen />
             </>
           )
         }
       />
-      <Route path="/graph" element={signedIn ? signedInAt('graph') : <Navigate to="/" replace />} />
+      <Route
+        path="/graph"
+        element={
+          signedIn ? (
+            <Authenticated config={config} factory={factory} page="graph" />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -4,27 +4,10 @@
   "login": {
     "heading": "FamilySearch Visualizer",
     "description": "See your family tree in simple, progressively richer views.",
-    "button": "Sign in with Google (FamilySearch)",
-    "privacy": "You sign in with Google through FamilySearch. Your FamilySearch session token and your family data stay in this browser tab; nothing is stored or sent anywhere except to FamilySearch.",
-    "expired": "Your FamilySearch session ended. Sign in again: the view you had open is kept.",
-    "relay": {
-      "heading": "Connect through a FamilySearch tab",
-      "description": "Open FamilySearch and sign in there. Then click the bookmarklet below on that tab. The data travels through that tab, so you do not need to copy a token.",
-      "open": "Open FamilySearch and connect",
-      "waiting": "Waiting for the bookmarklet on the FamilySearch tab…",
-      "cancel": "Cancel",
-      "failed": {
-        "popup": "The browser blocked the FamilySearch window. Allow pop-ups for this site and try again.",
-        "timeout": "The FamilySearch tab did not answer. Make sure you clicked the bookmarklet on that tab.",
-        "closed": "The FamilySearch tab was closed. Connect again.",
-        "unknown": "The connection could not be made. Try again."
-      },
-      "bookmarkletSummary": "How do I install the bookmarklet?",
-      "bookmarkletHelp": "Drag the link below to your bookmarks bar. On the FamilySearch tab, click it once. If the page reloads, click it again.",
-      "bookmarkletLabel": "FSV relay"
-    },
+    "privacy": "You sign in with your FamilySearch access token. The token and your family data stay in this browser tab; nothing is stored or sent anywhere except to FamilySearch.",
+    "expired": "Your FamilySearch session ended. Enter your access token again: the view you had open is kept.",
     "manual": {
-      "heading": "Use an existing access token",
+      "heading": "Use your FamilySearch access token",
       "description": "Enter a valid FamilySearch access token to continue.",
       "helpSummary": "Where do I find the token?",
       "help": "Sign in on FamilySearch, open the browser developer tools (F12), go to the Network tab, click any request to familysearch.org and copy the value that follows Bearer in the Authorization header.",
