@@ -13,6 +13,8 @@ The relay (FR-34) and the sign-in with Google (FR-01) were removed by decision. 
 - TC-07: a 401 keeps the view; the login screen asks for the token again.
 - TC-08: a token that arrives in the address is removed before the router starts (only if the address still carries one).
 
+**New:** TC-106 (below) covers the token form, which is now the only way to sign in.
+
 ```gherkin
 Feature: Sign in with the access token only
 
@@ -52,11 +54,11 @@ Feature: Sign in with the access token only
   Scenario: The session cookie alone authorises the endpoints through the relay
     # Removed by decision (FR-34): the open question no longer applies
 
-  @TC-02 @FR-02 @component
+  @TC-106 @FR-02 @component @open
   Scenario: The access token form accepts the value with or without the Bearer prefix
     Given the user pastes a token that starts with "Bearer "
     When the user submits the form
     Then the token is stored without the prefix
-    # covered by: src/ui/LoginScreen.test.tsx (if present); otherwise open
-  # Note: this scenario reuses the number TC-02 only as a reference; the removed TC-02 above keeps its own text.
+    And an empty value shows the message "Please enter an access token."
+    # open: check that a test covers this; the code is in src/ui/LoginScreen.tsx
 ```
