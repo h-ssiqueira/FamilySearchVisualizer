@@ -31,7 +31,7 @@ src/
   domain/    types, date and card rules, couple helpers, family view model. Imports nothing from other layers.
   api/       endpoint allow-list, request queue, whitelisting zod mappers, FamilySearch client. Never imports React or UI.
   tree/      V1 ancestor builder, V2/V3 family views, layout, card width, SVG and PDF writers. Depends on domain only.
-  graph/     data of the graph page (nodes, links, node text) and the 2D and 3D collision forces. Depends on domain and tree only.
+  graph/     data of the graph page (nodes, links, node text) and the 3D collision force. Depends on domain and tree only.
   state/     session cache, person source, sign-out, session expiry, view memory.
   relay/     client side of the FamilySearch-tab relay (postMessage) and the bookmarklet.
   auth/      in-memory token store, login navigation, URL scrubbing.
@@ -59,7 +59,7 @@ ESLint enforces the boundaries: `domain` imports nothing, `api` never imports Re
 - Tests live next to the code (`*.test.ts(x)`). New behaviour gets a test in the same change.
 - Keep the SDD in step with the code: when a requirement, decision or test case changes, update the matching file under `SDD/` in the same change.
 - Requirement numbers that were removed are not reused (FR-11 is removed).
-- Branches: `feature/<n>`; stacked branches are allowed when a change builds on another. The default branch is `master`.
+- Branches: `feature/<name>`; stacked branches are allowed when a change builds on another. The default branch is `master`.
 
 ## Current state (keep this section up to date)
 - Implemented: login (relay and token fallback), V1/V2/V3 views, layout with no card on marriage lines, flexible card width (250 to 360 px, from the text), pan and zoom, export as SVG, PNG and PDF (no external library for the PDF), progressive loading with progress and pause (FR-12), partial failures with a retry per person that shows its name when known (FR-20, FR-33), empty state for a person with no parents (FR-20), console report of people that cannot be loaded (FR-39), unexpected-data card (FR-36), unavailable card (FR-38), repeat symbol for a repeated ancestor (TC-22), families button for spouse families (FR-19, OQ-25), waiting indicator (FR-09), session expiry keeping the view (FR-04), network back-off (NFR-03), number formatting (NFR-08), preferred spouse family (FR-19), dark theme following the system with a toggle (FR-35), keyboard navigation between the cards of the tree with the arrow keys (NFR-06).
@@ -70,7 +70,7 @@ ESLint enforces the boundaries: `domain` imports nothing, `api` never imports Re
 - Unverified: the `3d-force-graph@1.76.3` and `three-spritetext@1.10.0` pins on npm; whether the FamilySearch session cookie alone authorises the two endpoints through the relay (TC-52b).
 - Exports and the 3D view need a browser to be tested (TC-80, TC-98 to TC-105, TC-90).
 - CI workflows live in `.github/workflows/`; the `sync-lockfile` workflow is in `.github/workflows/sync-lockfile.yml` once committed.
-- Open decisions are in `SDD/README.md` (OQ list). OQ-27, OQ-28, OQ-32 and OQ-33 are open.
+- Open decisions are in `SDD/README.md` (OQ list). OQ-27, OQ-28, OQ-32, OQ-33 and OQ-34 are open.
 
 ## Where to look first
 - Requirements: `SDD/2-requirements/`. Test cases: `SDD/6-tests/2-test-cases.md` (and the complementary files in `SDD/6-tests/`).
