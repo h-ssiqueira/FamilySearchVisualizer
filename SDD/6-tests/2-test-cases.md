@@ -14,17 +14,17 @@ A comment line under each scenario names the file that covers it (`# covered by:
 ```gherkin
 Feature: Authentication and session
 
-  @TC-01 @FR-01 @component @e2e
-  Scenario: Only the sign-in button is shown without a session
+  @TC-01 @FR-02 @component @e2e
+  Scenario: Only the access token form is shown without a session
     Given there is no session
     When the app opens
-    Then only the "Sign in with Google (FamilySearch)" button is shown
+    Then the login screen shows the access token form
+    And there is no sign-in button for Google
+    # covered by: src/ui/LoginScreen.test.tsx, e2e/smoke.spec.ts
 
-  @TC-02 @FR-01 @component
-  Scenario: The login button goes to the configured login address and nowhere else
-    Given the login address is configured as VITE_FS_LOGIN_URL
-    When the user clicks the login button
-    Then the browser navigates to the configured login address only
+  @TC-02 @FR-01 @removed
+  Scenario: The sign-in button goes to the login address
+    # Removed by decision: the Google sign-in was removed with the relay (FR-01, ADR-12)
 
   @TC-03 @FR-02 @integration
   Scenario: API calls carry the bearer token and only go to the FamilySearch host
@@ -41,33 +41,25 @@ Feature: Authentication and session
     And the token is not in the console output or in error messages
     And the token is not in localStorage or sessionStorage
 
-  @TC-05 @FR-01 @FR-34 @integration
+  @TC-05 @FR-01 @FR-34 @removed
   Scenario: The browser blocks the FamilySearch window
-    Given the browser blocks pop-ups
-    When the user clicks "Open FamilySearch and connect"
-    Then a friendly message says the window was blocked
-    # covered by: src/relay/LoginScreen.relay.test.tsx
-  @TC-05 @open
-  Scenario: The login at FamilySearch is cancelled or fails
-    Given the user starts the login at FamilySearch
-    When the user cancels the login or it fails
-    Then the app shows a message and lets the user try again
+    # Removed by decision: there is no FamilySearch window; the relay was removed (FR-34, ADR-12)
 
   @TC-06 @FR-03 @integration
   Scenario: Sign-out clears everything from the session
-    Given a session with a token, a cache, an open view and a relay connection
+    Given a session with a token, a cache and an open view
     When the user signs out
-    Then memory, sessionStorage, the cache, the open view and the relay connection are cleared
+    Then memory, sessionStorage, the cache and the open view are cleared
     And the protected view is not reachable
-    # covered by: src/state/session.test.ts
+    # covered by: src/state/session.test.ts, src/App.test.tsx
 
   @TC-07 @FR-04 @integration @open
-  Scenario: A 401 keeps the tree and the view until the user signs in again
+  Scenario: A 401 keeps the tree and the view until a new token is accepted
     Given the session is open on a view with a loaded tree
     When a person request returns 401
-    Then the token and the relay connection are cleared
+    Then the token is cleared
     And the login screen says the session ended
-    And after signing in again the same view is shown
+    And after a new token is accepted the same view is shown
     # partly covered by: src/state/session.test.ts (the full flow is open)
 
   @TC-08 @NFR-04 @integration
@@ -77,6 +69,8 @@ Feature: Authentication and session
     Then the parameter is taken into memory
     And the address bar no longer shows it
     # covered by: src/auth/auth.test.ts
+
+  # The token form cases (blank field, Bearer prefix) are TC-106 in 6-login-token-only.md.
 ```
 
 ## Data and mapping
@@ -329,49 +323,30 @@ Feature: Resilience to throttling, failures and interruptions
     # covered by: src/tree/ancestors.logging.test.ts
 ```
 
-## Relay
+## Relay (removed)
 
 ```gherkin
-Feature: Relay to a FamilySearch tab
+Feature: Relay to a FamilySearch tab (removed by decision)
 
-  @TC-48 @FR-34 @unit
+  @TC-48 @FR-34 @removed
   Scenario: The relay handshake goes only to the relay origin
-    Given the user clicks "Open FamilySearch and connect"
-    When the app starts the handshake
-    Then the handshake is sent to the relay origin only
-    And a "ready" message from another origin is ignored
-    # covered by: src/relay/relayClient.test.ts
+    # Removed by decision (FR-34, ADR-12); see 6-login-token-only.md
 
-  @TC-49 @FR-34 @unit
+  @TC-49 @FR-34 @removed
   Scenario: A request is answered with the status, body and Retry-After of the relay
-    Given a request through the relay
-    When the relay answers
-    Then the status, the body and the Retry-After are returned
-    And a reply from another origin is ignored
-    And no reply in time is a timeout
-    # covered by: src/relay/relayClient.test.ts
+    # Removed by decision (FR-34, ADR-12)
 
-  @TC-50b @FR-34 @unit
+  @TC-50b @FR-34 @removed
   Scenario: The relay script answers only the allowed requests
-    Given the relay script runs in the FamilySearch tab
-    When a request comes from an allowed origin and is a GET to an allowed endpoint
-    Then the relay answers it
-    And any other request gets 403 without calling FamilySearch
-    # covered by: src/relay/relayScript.test.ts
+    # Removed by decision (FR-34, ADR-12)
 
-  @TC-51b @FR-34 @NFR-11 @unit
+  @TC-51b @FR-34 @NFR-11 @removed
   Scenario: The endpoint list in the relay script equals the app's allow-list
-    Given the endpoint list of the app and of the relay script
-    When both lists are compared
-    Then they are identical
-    # covered by: src/relay/relayScript.test.ts
+    # Removed by decision (FR-34, ADR-12); the API client keeps its own allow-list (TC-60)
 
-  @TC-52b @FR-34 @manual @open
+  @TC-52b @FR-34 @removed
   Scenario: The session cookie alone authorises the endpoints through the relay
-    Given a real session on familysearch.org
-    When the relay answers the app
-    Then the token fallback is not needed
-    # open: check whether the session cookie alone authorises the endpoints
+    # Removed by decision (FR-34, ADR-12): the open question no longer applies
 ```
 
 ## Non-functional
@@ -442,11 +417,12 @@ Feature: Non-functional requirements
     # covered by: src/i18n/i18n.test.ts
 
   @TC-58 @FR-12 @integration @open
-  Scenario: Stopping "load all" aborts the requests and keeps what is loaded
+  Scenario: Pausing "load all" aborts the requests and keeps what is loaded
     Given "load all" is running
-    When the user presses "stop"
+    When the user presses "Pause"
     Then the requests in flight are aborted
     And the people already loaded stay visible
+    # superseded by the pause scenario in 3-loading-states.md (the control is "Pause", not "Stop")
 
   @TC-59 @FR-12 @NFR-02 @component
   Scenario: A tree of more than 1,000 people draws only the visible cards
