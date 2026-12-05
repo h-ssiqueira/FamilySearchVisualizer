@@ -3,11 +3,11 @@
 ## 1. Pyramid
 | Level | Scope | Tools (proposed) | Share |
 |-------|-------|------------------|-------|
-| Unit | domain rules, mappers (date fallback, missing parents), in-memory token store, tree builder, layout | Vitest | Most |
-| Component | `PersonCard`, `TreeCanvas`, Login, error/loading states, keyboard navigation | Vitest + React Testing Library | Many |
+| Unit | domain rules, mappers (date fallback, missing parents), in-memory token store, tree builder, layout, graph data and collision forces | Vitest | Most |
+| Component | `PersonCard`, `TreeCanvas`, login (token form), error/loading states, keyboard navigation | Vitest + React Testing Library | Many |
 | Contract | FamilySearch responses vs. schemas (using anonymized fixtures) | Vitest + Zod schemas | Some |
-| Integration | auth flow and view building against a mocked API (throttling, 401, 404) | MSW | Some |
-| End-to-end | login navigation (mocked identity), V1→V2→V3 navigation | Playwright | Few |
+| Integration | token sign-in and view building against a mocked API (throttling, 401, 404) | MSW | Some |
+| End-to-end | token entry on the login screen, V1→V2→V3 navigation with a fake token | Playwright | Few |
 | Non-functional | accessibility (axe), request-count budget per view, bundle size | axe-core, Playwright, CI checks | Targeted |
 
 ## 2. Test data
@@ -16,8 +16,8 @@
 
 ## 3. Mocking external systems
 - FamilySearch API: MSW handlers; scripted `429 + Retry-After`, `401`, `5xx`, slow responses.
-- FamilySearch identity: stubbed in unit/integration tests; in E2E the login navigation is intercepted and a fake token is injected.
-- Real systems are exercised only in a **manual smoke test** against a real FamilySearch account (needs credentials; not automated in CI).
+- There is no identity service in the app: the user types the access token. In E2E a fake token is entered on the login screen.
+- Real systems are exercised only in a **manual smoke test** against a real FamilySearch account (needs a real token; not automated in CI).
 
 ## 4. Quality gates (CI)
 - `tsc --noEmit`, ESLint, Prettier check.
@@ -27,6 +27,6 @@
 - Dependency audit: no known high/critical vulnerabilities.
 
 ## 5. Manual checks before release
-- Real login with a FamilySearch account (including the Google option); V1/V2/V3 on a real tree.
+- Real sign-in with an access token from a FamilySearch account; V1/V2/V3 on a real tree; the graph page.
 - Throttling behavior (FamilySearch offers a throttling test resource for this purpose).
 - Keyboard-only walkthrough; screen reader smoke test; mobile viewport.
