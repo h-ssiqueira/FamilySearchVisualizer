@@ -6,6 +6,8 @@ This file complements `2-test-cases.md` for the graph page. It replaces the grap
 
 **Supersedes the marriage line of TC-86:** a marriage is a **solid** line, 2.5 units wide, in the accent colour, not a dashed line. Parent-child lines are solid, 1 unit wide, in the line colour. The rest of TC-86 (one node per card, the same endpoints as the tree, links to people off the view left out) still holds.
 
+**Supersedes TC-92:** the 2D box collision force was removed with the 2D graph (dead code). Its check is now TC-101, which covers the 3D sphere collision force.
+
 **Supersedes TC-98 to TC-100 of the first version:** the nodes are spheres, not 2D circles, and the label is not cut in 3D (see TC-100).
 
 ```gherkin
