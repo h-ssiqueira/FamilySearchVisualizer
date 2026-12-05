@@ -52,7 +52,7 @@ There is no force towards a generation row. Ancestors may end up beside their de
 ## 7. Module placement, bundle and dependency
 | Layer | Change | Dependency rule |
 |-------|--------|-----------------|
-| `src/graph/` | pure functions: `FamilyView` to nodes and links; node text; the 2D and 3D collision forces | imports `domain` and `tree` only |
+| `src/graph/` | pure functions: `FamilyView` to nodes and links; node text; the 3D collision force | imports `domain` and `tree` only |
 | `src/ui/GraphScreen.tsx`, `ForceGraphCanvas.tsx` | the page and the library instance; the focus requests; the accessible list; the constants | `ui` may import `graph` and `tree` |
 | `src/App.tsx` | route `#/graph`, loaded with `lazy()` | unchanged rules |
 | `src/ui/TreeScreen.tsx` | link to the graph page | unchanged |
