@@ -5,10 +5,10 @@ Priority: **M**ust / **S**hould / **C**ould (v1 scope = M and S).
 ## Authentication
 | ID | Requirement | Pri |
 |----|-------------|-----|
-| FR-01 | The user signs in with Google through FamilySearch's identity service (login address from `examples.md`). The app has no Google client or SDK. | M |
-| FR-02 | The app obtains the FamilySearch session through the relay (FR-34) or, as a fallback, through a bearer token the user pastes; it keeps the token in memory only and sends it as `Authorization: Bearer` to FamilySearch endpoints only. | M |
-| FR-03 | The user can sign out; tokens and cached family data are wiped from memory and browser storage, the relay connection is closed and the open view is forgotten. | M |
-| FR-04 | When the FamilySearch session ends (401), the user is asked to sign in again. The tree already loaded and the open view are kept in memory, so after signing in the app shows the same view without loading everything again. | M |
+| FR-01 | Removed by decision: the sign-in with Google (and the link to FamilySearch's identity service) was removed together with the relay. The app has no Google client, SDK or sign-in button. | – |
+| FR-02 | The user signs in with a FamilySearch access token that they provide. The app keeps the token in memory only and sends it as `Authorization: Bearer` to the FamilySearch endpoints only. The form accepts the value with or without the `Bearer ` prefix. | M |
+| FR-03 | The user can sign out; the token and cached family data are wiped from memory and browser storage, and the open view is forgotten. | M |
+| FR-04 | When the FamilySearch session ends (401), the user is asked to sign in again with the token. The tree already loaded and the open view are kept in memory, so after signing in the app shows the same view without loading everything again. | M |
 
 ## Data loading
 | ID | Requirement | Pri |
@@ -49,7 +49,7 @@ Priority: **M**ust / **S**hould / **C**ould (v1 scope = M and S).
 | FR-29 | Several children of a couple are drawn side by side in one row below the couple; each child's slot reserves room for spouses only if they exist. Large groups stay in one row, with pan and zoom (OQ-20). | M |
 | FR-30 | Several spouses of one person are drawn to the right at the same level, each with its own marriage link; a person without a known spouse gets no spouse card and no placeholder. | M |
 | FR-32 | Menu icons, buttons and the interface have priority over the tree: the tree must never cover or override them. | M |
-| FR-34 | The app reads the tree through a FamilySearch tab that the user opens from the app and marks with a bookmarklet (relay). The relay answers only the two allowed GET endpoints, only to the app's origin, and only while the user's FamilySearch session is active. | M |
+| FR-34 | Removed by decision: the relay (a FamilySearch tab marked with a bookmarklet, which answered the app's requests) was removed. The access token (FR-02) is the only way to sign in. | – |
 | FR-35 | The interface has a dark theme. It follows the system setting by default; a control on every screen switches between light and dark, and the choice is remembered in this browser. Cards keep light colours so that their text stays readable. The exported SVG keeps a white background. | S |
 
 ## Graph page (implemented, see [force-graph design](4-design/7-force-graph-view.md))
