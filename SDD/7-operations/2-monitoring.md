@@ -9,7 +9,7 @@ There is no server, so there are no server logs or metrics. Monitoring focuses o
 | Availability | Site reachable, bundle loads | Scheduled GitHub Actions canary (HTTP 200 on the site, expected asset present) |
 | Dependencies | Known vulnerabilities, outdated actions | Dependabot alerts, `npm audit` |
 | FamilySearch API drift | Response shape changes, 4xx/5xx rise | Contract tests on fixtures (CI); periodic manual smoke test with a test account, since automated checks would need user credentials |
-| Login | The login address still works and a token can be obtained | Manual smoke test with a real account after any change |
+| Login | A FamilySearch access token is accepted and the tree loads (FR-02) | Manual smoke test with a real account after any change: paste a token on the login screen, check that the tree and the graph page open |
 | Client errors | Unhandled exceptions, people that cannot be loaded | React error boundary with friendly message; the browser console lists each person that could not be loaded (FR-39); optional reporting only if OQ-11 allows (decided: zero telemetry) |
 
 ## 2. Client-side diagnostics (privacy-safe)
@@ -25,6 +25,7 @@ There is no server, so there are no server logs or metrics. Monitoring focuses o
 | Schema validation errors reported | Compare with the latest API response; update schemas/mappers; contract-test fixture added |
 | Sustained 429 | Review concurrency/depth defaults |
 | Security advisory | Dependabot PR, fast-track merge |
+| Token rejected for many users (401) | Check whether FamilySearch changed the endpoints or the token format; the login screen already asks for a new token |
 
 ## 4. Service levels
 Best effort. The app depends on GitHub Pages and FamilySearch availability; none is under our control.
