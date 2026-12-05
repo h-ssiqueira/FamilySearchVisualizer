@@ -61,5 +61,8 @@ export default defineConfig(({ mode }) => {
         thresholds: { statements: 80, functions: 80, lines: 80, branches: 70 },
       },
     },
+    build: {
+      chunkSizeWarningLimit: 1600,
+    },
   };
 });

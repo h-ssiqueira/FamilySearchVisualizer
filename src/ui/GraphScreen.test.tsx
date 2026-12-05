@@ -5,22 +5,28 @@ import { DEFAULT_LOCALE, setLocale } from '@/i18n';
 import type { Services } from '@/services';
 import { GraphScreen } from './GraphScreen';
 
-/** The library needs a real canvas, which jsdom does not have: its chainable methods are stubbed. */
-vi.mock('force-graph', () => {
-  class FakeForceGraph {
+/** The library needs a real WebGL canvas, which jsdom does not have: its chainable methods are stubbed. */
+vi.mock('3d-force-graph', () => {
+  class FakeForceGraph3D {
     width(): this {
       return this;
     }
     height(): this {
       return this;
     }
-    nodeCanvasObjectMode(): this {
-      return this;
-    }
-    nodeCanvasObject(): this {
+    backgroundColor(): this {
       return this;
     }
     nodeLabel(): this {
+      return this;
+    }
+    nodeColor(): this {
+      return this;
+    }
+    nodeThreeObjectExtend(): this {
+      return this;
+    }
+    nodeThreeObject(): this {
       return this;
     }
     linkColor(): this {
@@ -29,13 +35,22 @@ vi.mock('force-graph', () => {
     linkWidth(): this {
       return this;
     }
-    linkLineDash(): this {
-      return this;
-    }
     linkLabel(): this {
       return this;
     }
+    cooldownTime(): this {
+      return this;
+    }
     onNodeClick(): this {
+      return this;
+    }
+    onEngineStop(): this {
+      return this;
+    }
+    zoomToFit(): this {
+      return this;
+    }
+    cameraPosition(): this {
       return this;
     }
     d3Force(): this {
@@ -46,7 +61,15 @@ vi.mock('force-graph', () => {
     }
     _destructor(): void {}
   }
-  return { default: FakeForceGraph };
+  return { default: FakeForceGraph3D };
+});
+
+/** The label sprite is a canvas texture in the browser; in the test it is a plain object. */
+vi.mock('three-spritetext', () => {
+  class FakeSpriteText {
+    position = { x: 0, y: 0, z: 0 };
+  }
+  return { default: FakeSpriteText };
 });
 
 const ref = (id: string, gender: Gender = 'unknown'): PersonRef => ({
@@ -122,6 +145,17 @@ describe('GraphScreen (FR-40, FR-44, FR-45)', () => {
     expect(
       await screen.findByRole('complementary', { name: 'Details of F Example' }),
     ).toBeInTheDocument();
+  });
+
+  it('offers a button to focus the camera on the selected person, beside the panel (FR-44)', async () => {
+    render(<GraphScreen services={fakeServices()} onSignOut={vi.fn()} onExpired={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'F Example' }));
+    expect(await screen.findByRole('button', { name: 'Focus on F Example' })).toBeInTheDocument();
+  });
+
+  it('offers a button to go back to the main person, the root of the tree (FR-44)', async () => {
+    render(<GraphScreen services={fakeServices()} onSignOut={vi.fn()} onExpired={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Back to R Example' })).toBeInTheDocument();
   });
 
   it('links back to the tree page', async () => {

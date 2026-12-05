@@ -84,6 +84,8 @@
     "listHeading": "People on the graph",
     "canvas": "Family graph. Click a person to select it; the list beside it works with the keyboard.",
     "exportPng": "Export as PNG",
+    "toRoot": "Back to {{name}}",
+    "focus": "Focus on {{name}}",
     "loading": "Loading the graph…"
   },
   "families": {
