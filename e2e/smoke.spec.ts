@@ -7,9 +7,7 @@ test('the login screen renders and has no serious accessibility violations (TC-5
   page,
 }) => {
   await page.goto(APP);
-  await expect(
-    page.getByRole('button', { name: 'Sign in with Google (FamilySearch)' }),
-  ).toBeVisible();
+  await expect(page.getByLabel('Access token')).toBeVisible();
 
   const results = await new AxeBuilder({ page }).analyze();
   const serious = results.violations.filter(
@@ -35,9 +33,7 @@ test('the login screen fits a 360 px phone without sideways scrolling (TC-56)', 
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(APP);
-  await expect(
-    page.getByRole('button', { name: 'Sign in with Google (FamilySearch)' }),
-  ).toBeVisible();
+  await expect(page.getByLabel('Access token')).toBeVisible();
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
