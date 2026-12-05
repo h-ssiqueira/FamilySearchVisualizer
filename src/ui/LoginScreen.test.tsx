@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { tokenStore } from '@/auth';
 import { DEFAULT_LOCALE, setLocale } from '@/i18n';
 import { LoginScreen } from './LoginScreen';
@@ -18,26 +18,21 @@ function submitToken(value: string): void {
   fireEvent.submit(form);
 }
 
-describe('LoginScreen', () => {
-  it('shows one sign-in button that starts the login (TC-01)', () => {
-    const onSignIn = vi.fn();
-    render(<LoginScreen onSignIn={onSignIn} />);
-    const button = screen.getByRole('button', { name: 'Sign in with Google (FamilySearch)' });
-    fireEvent.click(button);
-    expect(onSignIn).toHaveBeenCalledTimes(1);
+describe('LoginScreen (FR-02)', () => {
+  it('shows the access token form as the only way in (FR-01 removed)', () => {
+    render(<LoginScreen />);
+    expect(screen.getByLabelText('Access token')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
   });
 
   it('explains that the token stays in the browser tab', () => {
-    render(<LoginScreen onSignIn={() => undefined} />);
+    render(<LoginScreen />);
     expect(screen.getByText(/stay in this browser tab/)).toBeInTheDocument();
   });
 
   it('switches the language and the document language (ADR-11)', () => {
-    render(<LoginScreen onSignIn={() => undefined} />);
+    render(<LoginScreen />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'pt-BR' } });
-    expect(
-      screen.getByRole('button', { name: 'Entrar com Google (FamilySearch)' }),
-    ).toBeInTheDocument();
     expect(screen.getByLabelText('Token de acesso')).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('pt-BR');
   });
@@ -45,27 +40,27 @@ describe('LoginScreen', () => {
 
 describe('LoginScreen with a pasted token (FR-02)', () => {
   it('keeps the token in memory and clears the field', () => {
-    render(<LoginScreen onSignIn={() => undefined} />);
+    render(<LoginScreen />);
     submitToken('synthetic-token');
     expect(tokenStore.get()).toBe('synthetic-token');
     expect(screen.getByLabelText('Access token')).toHaveValue('');
   });
 
-  it('accepts the whole header value, with the Bearer prefix', () => {
-    render(<LoginScreen onSignIn={() => undefined} />);
+  it('accepts the whole header value, with the Bearer prefix (TC-106)', () => {
+    render(<LoginScreen />);
     submitToken('Bearer synthetic-token');
     expect(tokenStore.get()).toBe('synthetic-token');
   });
 
-  it('asks for a token when the field is blank', () => {
-    render(<LoginScreen onSignIn={() => undefined} />);
+  it('asks for a token when the field is blank (TC-106)', () => {
+    render(<LoginScreen />);
     submitToken('   ');
     expect(screen.getByRole('alert')).toHaveTextContent('Please enter an access token.');
     expect(tokenStore.get()).toBeNull();
   });
 
   it('hides what is typed and never stores it in the browser (TC-04)', () => {
-    render(<LoginScreen onSignIn={() => undefined} />);
+    render(<LoginScreen />);
     expect(screen.getByLabelText('Access token')).toHaveAttribute('type', 'password');
     submitToken('synthetic-token');
     expect(JSON.stringify({ ...window.localStorage })).not.toContain('synthetic-token');
@@ -73,7 +68,7 @@ describe('LoginScreen with a pasted token (FR-02)', () => {
   });
 
   it('tells the user where to find the token', () => {
-    render(<LoginScreen onSignIn={() => undefined} />);
+    render(<LoginScreen />);
     expect(screen.getByText('Where do I find the token?')).toBeInTheDocument();
   });
 });
