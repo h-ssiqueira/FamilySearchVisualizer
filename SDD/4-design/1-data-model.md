@@ -56,24 +56,34 @@ ___
 * spouses[*].children[*].child.name
 
 ---
-# Domain model (proposed)
+# Domain model (as implemented, with the proposals marked)
 
-The sections above describe the **API payload**. The app maps it once, in the mapping layer, to this **domain model**; the rest of the code never sees raw DTOs.
+The sections above describe the **API payload**. The app maps it once, in the mapping layer, to this **domain model**; the rest of the code never sees raw DTOs. The types live in `src/domain/types.ts`.
 
 ```
 @startuml
-class CurrentUser { personId: PersonId; displayName: string; gender: Gender; birthDate?: string }
+class CurrentUser { personId: PersonId; displayName: string; gender: Gender; birthDate?: string; preferredLanguage?: string }
 
+' Person: loaded from its own details endpoint ("full").
 class Person {
   id: PersonId
   name: string
   gender: Gender
+  living: boolean
   birth?: LifeEvent
   death?: LifeEvent
   ageAtDeath?: number
-  detail: "light" | "full"
   parentSets: Couple[]     // empty when unknown
   unions: Couple[]         // spouses / partnerships
+  repeated?: boolean       // the same ancestor reached twice (TC-22)
+}
+
+' PersonRef: what another person's response says about a relative ("light").
+class PersonRef {
+  id: PersonId; name: string; gender: Gender; living: boolean
+  invalid?: boolean        // unexpected data (TC-15)
+  unavailable?: boolean    // restricted or not found (TC-43)
+  repeated?: boolean       // repeated ancestor (TC-22)
 }
 
 class Couple {
@@ -81,13 +91,13 @@ class Couple {
   partner2?: PersonRef
   event?: LifeEvent        // marriage
   children: PersonRef[]
+  preferred: boolean       // the preferred family (OQ-04)
 }
 
-class PersonRef { id: PersonId; name: string; gender: Gender }   // "light" data inside another person's response
 class LifeEvent { date?: DateText; place?: Place }
 class DateText  { text: string; source: "formal" | "normalized" }
 class Place     { id?: string; text: string }
-enum Gender { Male; Female; Unknown }
+enum Gender { male; female; unknown }
 
 Person "1" o-- "*" Couple : parentSets
 Person "1" o-- "*" Couple : unions
@@ -99,7 +109,7 @@ Person "1" o-- "0..2" LifeEvent
 ## Mapping API → domain
 | API | Domain | Rule |
 |-----|--------|------|
-| `id`, `name`, `gender` | `Person.id/name/gender` | Unknown gender → `Unknown` |
+| `id`, `name`, `gender` | `Person.id/name/gender` | Unknown gender → `unknown` |
 | `birth/death.details.date.formalText` | `LifeEvent.date.text` (`source: formal`) | If absent use `normalizedText` (`source: normalized`); if both absent, date is `undefined` |
 | `birth/death.details.place.{id,normalizedText}` | `Place` | `id` optional |
 | `ageAtDeath` | `Person.ageAtDeath` | Shown only when `death` exists |
@@ -111,20 +121,30 @@ Person "1" o-- "0..2" LifeEvent
 | `spouses[*].children[*].child` | `Couple.children` | Children of that union |
 
 ## Rules and invariants
-1. **Identity**: `PersonId` (e.g. `GJ8L-919`) is the only key. The same person reached by two paths (pedigree collapse) is one node in the cache.
-2. **Light vs full**: a `PersonRef` inside another person's response is *light* (id, name, gender). A person loaded from its own details endpoint is *full* (dates, places, relatives). Views must work with light data and upgrade to full on demand.
-3. **Parent order**: `parent1`/`parent2` are not guaranteed to be father/mother. Placement in the binary tree: male left, female right; otherwise `parent1` left (OQ-10).
-4. **Several parent sets / spouses**: the model keeps all; views show the first and flag the rest (OQ-04).
+1. **Identity**: `PersonId` (e.g. `GJ8L-919`) is the only key. The same person reached by two paths (pedigree collapse) is one card in the view and is marked as repeated.
+2. **Light vs full**: a `PersonRef` inside another person's response is *light* (id, name, gender, and the state flags). A `Person` loaded from its own details endpoint is *full* (dates, places, relatives). Views work with light data and load the full data on demand (FR-37 for V2 and V3).
+3. **Parent order**: `parent1`/`parent2` are not guaranteed to be father/mother. Placement in the tree: male left, female right; otherwise `parent1` left (OQ-10).
+4. **Several parent sets / spouses**: the model keeps all; views show the preferred family (`Couple.preferred`) or, when none is flagged, the first (parents) or every spouse (unions); the rest is reachable through the families button (OQ-04, OQ-25).
 5. **Dates are text**, not `Date` objects: genealogical dates can be partial, approximate or ranges (`formalText` follows a GEDCOM X-style format). Parsing is only for display.
 6. **Names** come from user-generated content: treat as untrusted text (see security controls).
 
 ## View models (derived, not stored)
+The direct-line builder (V1) produces a `ViewTree`; the family views (V2, V3) produce a `FamilyView`. Both are derived, never stored.
 ```
-TreeNode  { person: Person | PersonRef; generation: number; role: "root"|"ancestor"|"spouse"|"child"|"grandchild"; parentCouple?: Couple }
-TreeEdge  { from: PersonId; to: PersonId; kind: "parent"|"spouse"|"child" }
-ViewTree  { view: "V1"|"V2"|"V3"; root: PersonId; nodes: TreeNode[]; edges: TreeEdge[]; pending: PersonId[] }
+ViewTree   { view: "V1"; root: PersonId; nodes: TreeNode[]; edges: TreeEdge[];
+             pending: PersonId[];        // still to load, or failed (FR-33)
+             failed: PersonId[];         // transient failures, retried by "Try again" (FR-20)
+             failedNames?: Record<PersonId, string> }   // names of the failed people, when known
+TreeNode   { id; person: Person | PersonRef; generation: number; slot: number; role: "root" | "ancestor" }
+TreeEdge   { from: PersonId; to: PersonId; kind: "parent" }
+
+FamilyView { view: "V2" | "V3"; rootId: PersonId; cards: FamilyCard[]; couples: FamilyCouple[] }
+FamilyCard { id; person: Person | PersonRef; role; row: number; families?: { shown; total } }
+FamilyCouple { id; kind: "parents" | "union"; partnerIds: PersonId[]; childIds: PersonId[]; event?: LifeEvent }
 ```
-`pending` lists nodes still being loaded so the UI can render progressively.
+`pending` and `failed` let the UI render progressively and offer a retry per person.
+
+The graph page reads the same `FamilyView` and turns it into nodes and links (`src/graph/graphData.ts`); the node keeps the card, and the links follow the connection rules of the tree (FR-42).
 
 ## Open points
 - Confirm with the samples in `8-attachments/examples.md` how `spouses[*].parent1/parent2` are populated (which one is the person?).
