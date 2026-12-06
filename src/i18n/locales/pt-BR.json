@@ -84,6 +84,8 @@
     "listHeading": "Pessoas no grafo",
     "canvas": "Grafo da família. Clique numa pessoa para selecioná-la; a lista ao lado funciona pelo teclado.",
     "exportPng": "Exportar como PNG",
+    "toRoot": "Voltar a {{name}}",
+    "focus": "Focar em {{name}}",
     "loading": "Carregando o grafo…"
   },
   "families": {

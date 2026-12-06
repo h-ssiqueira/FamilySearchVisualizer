@@ -1,48 +1,47 @@
 import { useEffect, useRef } from 'react';
-import ForceGraph from 'force-graph';
+import ForceGraph3D from '3d-force-graph';
+import SpriteText from 'three-spritetext';
 import { cardLines, formatDate, type FamilyCard, type LifeEvent, type PersonId } from '@/domain';
-import { boxCollisionForce, nodeLines, type GraphData } from '@/graph';
+import { nodeLines, sphereCollisionForce, type GraphData } from '@/graph';
 import { downloadBlob } from './download';
 import { themeStore } from './theme';
 
 /**
- * The graph is a network view, not the tree: each person is a circle with the name under it. The
- * cards stay in the tree page (the card layout is too heavy for a graph).
+ * The graph is a 3D network: each person is a sphere with the name written next to it. The cards stay
+ * in the tree page. The camera is orbited with the mouse, so the network can be seen from any side.
  */
-const NODE_RADIUS = 9;
-const LABEL_GAP = 4;
-const LABEL_MAX_WIDTH = 150;
-/** Room kept around each circle for its label, so the collision force leaves space for the text. */
-const COLLIDE_SIZE = 2 * NODE_RADIUS + 60;
 const FILL = { male: '#7ea6e0', female: '#ea6b66', unknown: '#b3b3b3' } as const;
-const STROKE = { male: '#2f5d9e', female: '#9a3b37', unknown: '#555555' } as const;
+/** A person whose data is unexpected or unavailable is white, and the note is written with the name. */
+const STATE_FILL = '#ffffff';
 const SYMBOL = { male: '\u2642', female: '\u2640', unknown: '?' } as const;
 const REPEAT_SYMBOL = '\u{1F504}';
+const LABEL_HEIGHT = 5;
+/** How far below the sphere centre the label is written (world units). */
+const LABEL_OFFSET = 10;
+/** Collision radius of a person: the sphere plus room for the label. */
+const COLLIDE_RADIUS = 14;
 const LINE_COLOR = '#8a939c';
 const ACCENT_COLOR = '#1a4fa3';
 const TEXT_COLOR = '#111111';
 /**
- * Spacing of the network (OQ-27). The values are first decided for a tree of about 200 people:
- * the parent-child links are long enough that the names do not overlap, the marriage link is
- * shorter so that the partners stay together, and the charge pushes unrelated people apart.
+ * Spacing of the network (OQ-27). First values for a tree of about 200 people; the units are the
+ * 3D world units of the library.
  */
 const PARENT_LINK_DISTANCE = 200;
 const MARRIAGE_LINK_DISTANCE = 120;
 const CHARGE_STRENGTH = -300;
-/**
- * A marriage is drawn thicker and in the accent colour, so it is told apart from a parent-child
- * link (both are solid straight lines in the graph; on the tree the shape tells them apart).
- */
-const PARENT_LINK_WIDTH = 1.5;
-const MARRIAGE_LINK_WIDTH = 3.5;
+/** The simulation keeps cooling for at most this long (the library stops earlier by default). */
+const COOLDOWN_MS = 60000;
+const ZOOM_TO_FIT_MS = 400;
+const PARENT_LINK_WIDTH = 1;
+const MARRIAGE_LINK_WIDTH = 2.5;
+/** When the camera is focused on a person, it stands this far from them (world units, FR-44). */
+const FOCUS_DISTANCE = 120;
+const FOCUS_MS = 800;
 
 /** A node as the library hands it back: our data plus the position the library computes. */
 interface PaintedNode {
   id: PersonId;
-  x?: number;
-  y?: number;
-  width: number;
-  height: number;
   card: FamilyCard;
 }
 
@@ -51,7 +50,33 @@ interface PaintedLink {
   event?: LifeEvent;
 }
 
-/** The marriage line shows its date and place, as on the tree (TC-65). */
+/** A point in the 3D scene. */
+interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** A node with the position the library has computed for it. */
+interface PositionedNode {
+  id: PersonId;
+  x?: number;
+  y?: number;
+  z?: number;
+}
+
+/** The graph as the library holds it, with the positions of the nodes. */
+interface GraphSnapshot {
+  nodes: PositionedNode[];
+  links: object[];
+}
+
+/** The label sprite, as the library draws it; its position is set by this page. */
+interface PositionedSprite {
+  position: { y: number };
+}
+
+/** The marriage shows its date and place, as on the tree (TC-65). In 3D it is shown on hover. */
 function marriageText(link: PaintedLink): string {
   if (link.kind !== 'marriage') return '';
   return [formatDate(link.event?.date), link.event?.place?.text ?? '']
@@ -66,18 +91,22 @@ function marriageText(link: PaintedLink): string {
 interface GraphHandle {
   width(px: number): GraphHandle;
   height(px: number): GraphHandle;
-  nodeCanvasObjectMode(mode: () => 'replace'): GraphHandle;
-  nodeCanvasObject(
-    paint: (node: object, ctx: CanvasRenderingContext2D, scale: number) => void,
-  ): GraphHandle;
+  backgroundColor(color: string): GraphHandle;
   nodeLabel(label: (node: object) => string): GraphHandle;
+  nodeColor(color: (node: object) => string): GraphHandle;
+  nodeThreeObjectExtend(extend: boolean): GraphHandle;
+  nodeThreeObject(build: (node: object) => unknown): GraphHandle;
   linkColor(color: (link: object) => string): GraphHandle;
   linkWidth(width: (link: object) => number): GraphHandle;
-  linkLineDash(dash: (link: object) => number[]): GraphHandle;
   linkLabel(label: (link: object) => string): GraphHandle;
+  cooldownTime(ms: number): GraphHandle;
   onNodeClick(handler: (node: object) => void): GraphHandle;
+  onEngineStop(handler: () => void): GraphHandle;
+  zoomToFit(ms: number): GraphHandle;
+  cameraPosition(position: Vec3, lookAt: Vec3, transitionMs: number): GraphHandle;
   d3Force(name: string): unknown;
   d3Force(name: string, force: unknown): GraphHandle;
+  graphData(): GraphSnapshot;
   graphData(data: { nodes: object[]; links: object[] }): GraphHandle;
   _destructor(): void;
 }
@@ -88,80 +117,53 @@ type LinkForce = { distance?: (distance: (link: object) => number) => unknown };
 /** The part of the charge force this page sets: how strongly people push each other apart. */
 type ChargeForce = { strength?: (value: number) => unknown };
 
-/** Cuts the text with an ellipsis so that it fits the width. */
-function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  let cut = text;
-  while (cut.length > 1 && ctx.measureText(`${cut}\u2026`).width > maxWidth) {
-    cut = cut.slice(0, -1);
-  }
-  return `${cut}\u2026`;
+/** The fill of a person: the gender colour, or white when the data is unexpected or unavailable. */
+function fillOf(card: FamilyCard): string {
+  return nodeLines(card).note ? STATE_FILL : FILL[card.person.gender];
 }
 
-/**
- * Draws one person: a circle coloured by gender, with the gender symbol and the name under it. A
- * person whose data is unexpected or unavailable is drawn as a dashed hollow circle, and the note is
- * written after the name, so the state is never shown by colour alone (NFR-06).
- */
-function paintNode(
-  node: PaintedNode,
-  ctx: CanvasRenderingContext2D,
-  selected: boolean,
-  textColor: string,
+/** The label of a person: the gender symbol, the name, the repeat symbol and the note (NFR-06). */
+function labelOf(
+  card: FamilyCard,
   noteText: (note: 'unexpected' | 'unavailable') => string,
-): void {
-  const cx = node.x ?? 0;
-  const cy = node.y ?? 0;
-  const lines = nodeLines(node.card);
-  const gender = node.card.person.gender;
-  const hollow = lines.note !== undefined;
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, NODE_RADIUS, 0, 2 * Math.PI);
-  ctx.fillStyle = hollow ? '#ffffff' : FILL[gender];
-  ctx.fill();
-  ctx.lineWidth = selected ? 3 : 1.5;
-  ctx.strokeStyle = STROKE[gender];
-  ctx.setLineDash(hollow ? [3, 2] : []);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
+): string {
+  const lines = nodeLines(card);
+  const gender = card.person.gender;
   const name = `${SYMBOL[gender]} ${lines.name}${lines.repeated ? ` ${REPEAT_SYMBOL}` : ''}`;
-  const label = lines.note ? `${name} \u00b7 ${noteText(lines.note)}` : name;
-  ctx.fillStyle = textColor;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.font = '11px system-ui, sans-serif';
-  ctx.fillText(fit(ctx, label, LABEL_MAX_WIDTH), cx, cy + NODE_RADIUS + LABEL_GAP);
+  return lines.note ? `${name} \u00b7 ${noteText(lines.note)}` : name;
 }
 
 interface ForceGraphCanvasProps {
   data: GraphData;
   selectedId?: PersonId;
   onSelect: (id: PersonId) => void;
+  /** A request to move the camera to a person. A new `nonce` makes the same person focus again. */
+  focus?: { id: PersonId; nonce: number };
   label: string;
   exportLabel: string;
   noteText: (note: 'unexpected' | 'unavailable') => string;
 }
 
 /**
- * The canvas of the graph page. The library owns the canvas and the physics; React only passes the
- * data and listens to clicks. The library is created once and fed new data when the view changes.
+ * The canvas of the graph page, in 3D. The library owns the WebGL canvas and the physics; React only
+ * passes the data and listens to clicks. The library is created once and fed new data when the view
+ * changes.
  */
 export function ForceGraphCanvas({
   data,
   selectedId,
   onSelect,
+  focus,
   label,
   exportLabel,
   noteText,
 }: ForceGraphCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<GraphHandle | undefined>(undefined);
-  const selectedRef = useRef<PersonId | undefined>(selectedId);
   const onSelectRef = useRef(onSelect);
   const noteTextRef = useRef(noteText);
   const textColorRef = useRef(TEXT_COLOR);
+  const selectedRef = useRef<PersonId | undefined>(selectedId);
 
   useEffect(() => {
     selectedRef.current = selectedId;
@@ -174,32 +176,39 @@ export function ForceGraphCanvas({
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return undefined;
-    const handle = new ForceGraph(element) as unknown as GraphHandle;
+    const handle = new ForceGraph3D(element) as unknown as GraphHandle;
     handle
       .width(element.clientWidth)
       .height(element.clientHeight)
-      .nodeCanvasObjectMode(() => 'replace')
-      .nodeCanvasObject((node, ctx) => {
-        const painted = node as PaintedNode;
-        paintNode(
-          painted,
-          ctx,
-          painted.id === selectedRef.current,
+      // Transparent, so the page's own background shows through.
+      .backgroundColor('rgba(0,0,0,0)')
+      .nodeColor((node) => fillOf((node as PaintedNode).card))
+      // The default sphere is kept, and the label is added next to it.
+      .nodeThreeObjectExtend(true)
+      .nodeThreeObject((node) => {
+        const sprite = new SpriteText(
+          labelOf((node as PaintedNode).card, (note) => noteTextRef.current(note)),
+          LABEL_HEIGHT,
           textColorRef.current,
-          (note) => noteTextRef.current(note),
-        );
+        ) as unknown as PositionedSprite;
+        sprite.position.y = -LABEL_OFFSET;
+        return sprite;
       })
-      // Hovering a node shows its full name, since the label may be cut.
+      // Hovering a person shows the full name, since the label may be long.
       .nodeLabel((node) => cardLines((node as PaintedNode).card.person).name)
-      // A marriage is thicker than a parent-child link, so the two are not confused (see above).
+      // A marriage is thicker than a parent-child link, so the two are not confused.
       .linkWidth((link) =>
         (link as PaintedLink).kind === 'marriage' ? MARRIAGE_LINK_WIDTH : PARENT_LINK_WIDTH,
       )
-      .linkLineDash(() => [])
       .linkLabel((link) => marriageText(link as PaintedLink))
+      .cooldownTime(COOLDOWN_MS)
       .onNodeClick((node) => onSelectRef.current((node as PaintedNode).id))
-      // Keeps the circles and their labels apart (OQ-27 gap, design section 4).
-      .d3Force('collide', boxCollisionForce());
+      // Once the layout has settled, the whole network is brought into view.
+      .onEngineStop(() => {
+        handle.zoomToFit(ZOOM_TO_FIT_MS);
+      })
+      // Keeps the people apart in 3D (OQ-27 gap, design section 4).
+      .d3Force('collide', sphereCollisionForce(COLLIDE_RADIUS));
     // Spacing (OQ-27): longer links for parents and children, shorter for partners, and a stronger
     // charge so that unrelated people do not crowd each other.
     const linkForce = handle.d3Force('link') as LinkForce | undefined;
@@ -243,15 +252,26 @@ export function ForceGraphCanvas({
 
   useEffect(() => {
     handleRef.current?.graphData({
-      // The collision force uses the size of the circle plus its label; the drawing uses the radius.
-      nodes: data.nodes.map((node) => ({
-        ...node,
-        width: COLLIDE_SIZE,
-        height: COLLIDE_SIZE,
-      })),
+      nodes: data.nodes.map((node) => ({ ...node })),
       links: data.links.map((link) => ({ ...link })),
     });
   }, [data]);
+
+  // Moves the camera to the person asked for, from the side and a little above the sphere (FR-44).
+  useEffect(() => {
+    if (!focus) return;
+    const handle = handleRef.current;
+    if (!handle) return;
+    const snapshot = handle.graphData() as Partial<GraphSnapshot> | undefined;
+    const node = snapshot?.nodes?.find((candidate) => candidate.id === focus.id);
+    if (!node) return;
+    const target: Vec3 = { x: node.x ?? 0, y: node.y ?? 0, z: node.z ?? 0 };
+    handle.cameraPosition(
+      { x: target.x, y: target.y, z: target.z + FOCUS_DISTANCE },
+      target,
+      FOCUS_MS,
+    );
+  }, [focus]);
 
   /** Saves what is on the canvas as a PNG (FR-22, OQ-30). The canvas is the only thing in it. */
   const exportPng = (): void => {
