@@ -77,7 +77,12 @@
     "body": "O app está sem configurações ou com valores inválidos:",
     "hint": "Copie .env.example para .env, preencha os valores e gere o build novamente."
   },
-  "error": { "generic": "Algo deu errado. Recarregue a página." },
+  "error": {
+    "generic": "Algo deu errado. Recarregue a página.",
+    "copy": "Copiar diagnóstico",
+    "copied": "Diagnóstico copiado. Você pode colá-lo em uma issue.",
+    "copyFailed": "Não foi possível copiar o diagnóstico neste navegador."
+  },
   "card": {
     "gender": { "male": "Masculino", "female": "Feminino", "unknown": "Gênero desconhecido" },
     "unexpected": "Resposta inesperada",

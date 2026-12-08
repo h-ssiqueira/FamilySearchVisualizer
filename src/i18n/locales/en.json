@@ -77,7 +77,12 @@
     "body": "The app is missing settings or has invalid ones:",
     "hint": "Copy .env.example to .env, fill in the values and build again."
   },
-  "error": { "generic": "Something went wrong. Please reload the page." },
+  "error": {
+    "generic": "Something went wrong. Please reload the page.",
+    "copy": "Copy diagnostics",
+    "copied": "Diagnostics copied. You can paste them into an issue.",
+    "copyFailed": "Could not copy the diagnostics in this browser."
+  },
   "card": {
     "gender": { "male": "Male", "female": "Female", "unknown": "Unknown gender" },
     "unexpected": "Unexpected response",
