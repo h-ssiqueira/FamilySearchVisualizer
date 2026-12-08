@@ -22,6 +22,12 @@ export interface FamilyCard {
   slot?: number;
   /** Set when the person has more than one family: the crossed-arrows button shows them (OQ-23, OQ-25). */
   families?: FamilyChoice;
+  /**
+   * Set when the person has more than one parent family: the parents button shows them (FR-19, plan
+   * in `4-design/8-parent-families-button.md`). It is separate from `families`, since a card can have
+   * both kinds of family at once.
+   */
+  parentFamilies?: FamilyChoice;
 }
 
 export interface FamilyCouple {
