@@ -1,13 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { UnauthorizedError } from '@/api';
-import type { FamilyView, PersonId, PersonSource, ViewLevel, ViewTree } from '@/domain';
 import {
+  preferredCouple,
+  SessionExpiredError,
+  type Couple,
+  type FamilyView,
+  type PersonId,
+  type PersonSource,
+  type TreeNode,
+  type ViewLevel,
+  type ViewTree,
+} from '@/domain';
+import {
+  assignParentSlots,
   buildAncestorTree,
   buildFamilyView,
   extendToV3,
   hasMoreAncestors,
   withDetails,
   type FamilyChoices,
+  type ParentChoices,
 } from '@/tree';
 
 /** Generations loaded automatically; the user asks for more (SDD FR-12, OQ-02). */
@@ -31,6 +43,8 @@ export interface FamilyTreeState {
   busy: boolean;
   /** Relatives' details are still being fetched (V2, V3). */
   detailsBusy: boolean;
+  /** The parents of a chosen parent family are still being fetched (FR-19). */
+  parentBusy: boolean;
   canLoadMore: boolean;
   /** People whose details could not be loaded yet (FR-33). */
   failedIds: PersonId[];
@@ -44,6 +58,26 @@ export interface FamilyTreeState {
   retry: () => void;
   /** Shows the next family of a person on its card (OQ-25); `total` is the number of families. */
   cycleFamilies: (id: PersonId, total: number) => void;
+  /**
+   * Shows the next parent family of a person (FR-19). The parents of that family are added to the
+   * tree at once as light cards, then their details are loaded, one request each, from the cache
+   * when known. A parent that cannot be loaded keeps its light card (FR-33).
+   */
+  cycleParentFamilies: (id: PersonId, total: number) => void;
+}
+
+/** The index of the parent family shown when nothing was chosen: the preferred one (FR-19). */
+function defaultParentIndex(sets: Couple[]): number {
+  const preferred = preferredCouple(sets);
+  return preferred ? sets.indexOf(preferred) : 0;
+}
+
+/** The tree with the alternate parents loaded on press: nodes the builder did not reach (FR-19). */
+function withExtraNodes(tree: ViewTree, extra: ReadonlyMap<PersonId, TreeNode>): ViewTree {
+  if (extra.size === 0) return tree;
+  const known = new Set(tree.nodes.map((node) => node.id));
+  const added = [...extra.values()].filter((node) => !known.has(node.id));
+  return added.length === 0 ? tree : { ...tree, nodes: [...tree.nodes, ...added] };
 }
 
 /**
@@ -58,6 +92,14 @@ export function useFamilyTree(options: FamilyTreeOptions): FamilyTreeState {
   const [tree, setTree] = useState<ViewTree | undefined>(undefined);
   const [ancestorsBusy, setAncestorsBusy] = useState(true);
   const [choices, setChoices] = useState<FamilyChoices>(() => new Map<PersonId, number>());
+  const [parentChoices, setParentChoices] = useState<ParentChoices>(
+    () => new Map<PersonId, number>(),
+  );
+  const [extraNodes, setExtraNodes] = useState<ReadonlyMap<PersonId, TreeNode>>(
+    () => new Map<PersonId, TreeNode>(),
+  );
+  const [parentBusy, setParentBusy] = useState(false);
+  const pendingParents = useRef(new Set<PersonId>());
   const [detailed, setDetailed] = useState<{ level: ViewLevel; view: FamilyView } | undefined>(
     undefined,
   );
@@ -91,9 +133,17 @@ export function useFamilyTree(options: FamilyTreeOptions): FamilyTreeState {
     return () => controller.abort();
   }, [rootId, source, target, run]);
 
+  const combinedTree = useMemo(
+    () => (tree ? withExtraNodes(tree, extraNodes) : undefined),
+    [tree, extraNodes],
+  );
+
   const baseFamily = useMemo(
-    () => (tree ? buildFamilyView(tree, level === 'V1' ? 'V1' : 'V2', choices) : undefined),
-    [tree, level, choices],
+    () =>
+      combinedTree
+        ? buildFamilyView(combinedTree, level === 'V1' ? 'V1' : 'V2', choices, parentChoices)
+        : undefined,
+    [combinedTree, level, choices, parentChoices],
   );
 
   useEffect(() => {
@@ -150,6 +200,73 @@ export function useFamilyTree(options: FamilyTreeOptions): FamilyTreeState {
     });
   }, []);
 
+  const cycleParentFamilies = useCallback(
+    (id: PersonId, total: number) => {
+      const node = tree?.nodes.find((candidate) => candidate.id === id);
+      if (!node || !('parentSets' in node.person) || total < 2) return;
+      const sets = node.person.parentSets;
+      const current = parentChoices.get(id) ?? defaultParentIndex(sets);
+      const next = (current + 1) % sets.length;
+      setParentChoices((previous) => new Map(previous).set(id, next));
+
+      const chosen = sets[next];
+      if (!chosen) return;
+      const knownIds = new Set<PersonId>([
+        ...(tree?.nodes ?? []).map((candidate) => candidate.id),
+        ...extraNodes.keys(),
+      ]);
+      const placements = assignParentSlots(chosen, node.slot).filter(
+        ({ ref }) => !knownIds.has(ref.id) && !pendingParents.current.has(ref.id),
+      );
+      if (placements.length === 0) return;
+
+      // The parents are drawn at once, as light cards from the parent family (no request needed).
+      setExtraNodes((previous) => {
+        const nextNodes = new Map(previous);
+        for (const { ref, slot } of placements) {
+          nextNodes.set(ref.id, {
+            id: ref.id,
+            person: ref,
+            generation: node.generation + 1,
+            slot,
+            role: 'ancestor',
+          });
+        }
+        return nextNodes;
+      });
+
+      // Then their details come in, one request each, from the cache when known.
+      for (const { ref } of placements) pendingParents.current.add(ref.id);
+      setParentBusy(true);
+      for (const { ref } of placements) {
+        source
+          .getPerson(ref.id)
+          .then((person) => {
+            setExtraNodes((previous) => {
+              const current = previous.get(ref.id);
+              if (!current) return previous;
+              const nextNodes = new Map(previous);
+              nextNodes.set(ref.id, {
+                ...current,
+                person: person ?? { ...ref, unavailable: true },
+              });
+              return nextNodes;
+            });
+          })
+          .catch((caught: unknown) => {
+            // A session that ended is handled like the rest of the app (FR-04); any other failure
+            // keeps the light card, so the person is still drawn (FR-33).
+            if (caught instanceof SessionExpiredError) setError(caught);
+          })
+          .finally(() => {
+            pendingParents.current.delete(ref.id);
+            if (pendingParents.current.size === 0) setParentBusy(false);
+          });
+      }
+    },
+    [tree, parentChoices, extraNodes, source],
+  );
+
   const family =
     level === 'V1' ? baseFamily : detailed?.level === level ? detailed.view : baseFamily;
 
@@ -160,6 +277,7 @@ export function useFamilyTree(options: FamilyTreeOptions): FamilyTreeState {
     people: tree ? tree.nodes.length : 0,
     busy: ancestorsBusy,
     detailsBusy,
+    parentBusy,
     canLoadMore,
     failedIds: tree ? tree.failed : [],
     failedNames: tree?.failedNames ?? {},
@@ -168,5 +286,6 @@ export function useFamilyTree(options: FamilyTreeOptions): FamilyTreeState {
     stop,
     retry,
     cycleFamilies,
+    cycleParentFamilies,
   };
 }
