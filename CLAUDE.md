@@ -31,7 +31,7 @@ src/
   domain/    types, date and card rules, couple helpers, family view model. Imports nothing from other layers.
   api/       endpoint allow-list, request queue, whitelisting zod mappers, FamilySearch client. Never imports React or UI.
   tree/      V1 ancestor builder, V2/V3 family views, layout, card width, SVG and PDF writers. Depends on domain only.
-  graph/     data of the graph page (nodes, links, node text) and the collision force. Depends on domain and tree only.
+  graph/     data of the graph page (nodes, links, node text) and the collision force (2D box in this branch). Depends on domain and tree only.
   state/     session cache, person source, sign-out, session expiry, view memory.
   auth/      in-memory token store and URL scrubbing.
   config/    validated VITE_* build-time settings.
@@ -60,12 +60,12 @@ ESLint enforces the boundaries: `domain` imports nothing, `api` never imports Re
 - Branches: `feature/<name>`; stacked branches are allowed when a change builds on another. The default branch is `master`.
 
 ## Current state (keep this section up to date)
-- Implemented: login with the FamilySearch access token (FR-02), V1/V2/V3 views, layout with no card on marriage lines, flexible card width (250 to 360 px, from the text), pan and zoom, export as SVG, PNG and PDF (no external library for the PDF), progressive loading, partial failures with retry (FR-33), console report of people that cannot be loaded (FR-39), unexpected-data card (FR-36), unavailable card (FR-38), repeat symbol for a repeated ancestor (TC-22), families button for spouse families (FR-19, OQ-25), waiting indicator (FR-09), session expiry keeping the view (FR-04), network back-off (NFR-03), number formatting (NFR-08), preferred spouse family (FR-19), dark theme following the system with a toggle (FR-35), graph page with force-graph (FR-40 to FR-45): free layout, collision force, link colour that follows the theme, PNG export.
+- Implemented: login with the FamilySearch access token (FR-02), V1/V2/V3 views, layout with no card on marriage lines, flexible card width (250 to 360 px, from the text), pan and zoom, export as SVG, PNG and PDF (no external library for the PDF), progressive loading with progress and pause (FR-12), partial failures with a retry per person that shows its name when known (FR-20, FR-33), empty state for a person with no parents (FR-20), console report of people that cannot be loaded (FR-39), unexpected-data card (FR-36), unavailable card (FR-38), repeat symbol for a repeated ancestor (TC-22), families button for spouse families (FR-19, OQ-25), waiting indicator (FR-09), session expiry keeping the view (FR-04), network back-off (NFR-03), number formatting (NFR-08), preferred spouse family (FR-19), dark theme following the system with a toggle (FR-35), keyboard navigation between the cards of the tree with the arrow keys (NFR-06), graph page with force-graph (FR-40 to FR-45): free layout, collision force (2D box), link colour that follows the theme, PNG export.
 - Removed by decision: the relay and the sign-in with Google (FR-34 and FR-01); placeholders for unknown parents (FR-11; the unavailable card is used instead).
-- Not implemented yet: families button for parent families (other parent sets), keyboard navigation between cards in the tree (TC-50), copy-diagnostics button (monitoring section 2), viewport culling for the graph (OQ-28).
-- Never executed as a whole: the code was written without running install, tests or build. The `package-lock.json` must be regenerated after the dependency changes (`sync-lockfile` workflow, or `npm install` locally). First real run: `npm ci`, then `typecheck`, `lint`, `test`, `build`, and send the errors back.
+- Not implemented yet: families button for parent families (other parent sets), arrow-key navigation between people on the graph (not decided), copy-diagnostics button (monitoring section 2), viewport culling for the graph (OQ-28), the overlap fix of the 3D graph in this branch (it lives in `feature/graph-3d`; see the implementation checklist, section 6).
+- Never executed as a whole: the code was written without running install, tests or build. First real run: `npm ci`, then `typecheck`, `lint`, `test`, `build`, and send the errors back.
 - Unverified: the `force-graph@1.51.4` pin on npm.
-- Exports need a browser to be tested (TC-80, TC-87 drawing, TC-90).
+- Exports need a browser to be tested (TC-80, TC-87 drawing, TC-90); the keyboard walkthrough of the tree is open (TC-50).
 - CI workflows live in `.github/workflows/`; the `sync-lockfile` workflow is in `.github/workflows/sync-lockfile.yml` once committed.
 - Open decisions are in `SDD/README.md` (OQ list). OQ-27 and OQ-28 are open.
 
