@@ -8,13 +8,13 @@ src/
   api/           familySearchClient, requestQueue, allow-list, mappers (zod schemas)
   domain/        types (Person, Couple, ...), rules (dates, card text, couples, sibling order)
   tree/          treeBuilder (V1/V2/V3), family views, layout, card width, export (SVG, PDF)
-  graph/         data of the graph page (nodes, links, node text), collision forces (2D and 3D)
+  graph/         data of the graph page (nodes, links, node text), collision force (2D box in this branch)
   state/         session cache, person source, view memory, sign-out and expiry
   ui/            screens (login, tree, graph), canvas, cards, toolbar, panels, theme, export
   i18n/          message catalogs (en, pt-BR), number formatting
   test/          fixtures (synthetic), MSW handlers
 ```
-The relay (`relay/` and `src/relay/`) was removed with FR-34 (ADR-12).
+The relay (`relay/` and `src/relay/`) and the Google sign-in were removed with FR-34 and FR-01 (ADR-12).
 
 ## 2. Dependency rules
 - `domain` imports nothing from the other modules.
@@ -37,11 +37,11 @@ The relay (`relay/` and `src/relay/`) was removed with FR-34 (ADR-12).
 | `tree/cardWidth` | Width of a card from its text (250 to 360 px), shared by layout and card | `cardWidth(person)` |
 | `tree/exportSvg`, `tree/pdf` | Writes the view as SVG, and as a one-page PDF without a library | `layoutToSvg(layout)`, `buildPdf(...)` |
 | `graph/graphData` | Nodes and links of the graph page from a family view | `toGraphData(view)`, `nodeLines(card)` |
-| `graph/collide` | Keeps the people of the graph apart, in 2D and in 3D | `boxCollisionForce()`, `sphereCollisionForce()` |
+| `graph/collide` | Keeps the circles of the 2D graph apart (box force, in this branch). The 3D sphere force is in `feature/graph-3d` | `boxCollisionForce()` |
 | `state/cache` | Person cache for the session; invalidation on logout | `get/put/clear` |
 | `ui/TreeCanvas` | Cards as HTML over an SVG layer for the links; pan and zoom; keyboard navigation with the arrow keys (NFR-06) | props: `layout`, `selectedId`, `onSelect`, `onCycleFamilies` |
 | `ui/PersonCard` | Card with name, life span, place, notes (unexpected, unavailable, repeated) | props: `person` |
-| `ui/GraphScreen`, `ui/ForceGraphCanvas` | The graph page: the list of people, the library instance, the focus and export controls | props: `services`, `onSignOut`, `onExpired` |
+| `ui/GraphScreen`, `ui/ForceGraphCanvas` | The graph page: the list of people, the library instance, the export control | props: `services`, `onSignOut`, `onExpired` |
 
 ## 3.1 Key interfaces (TypeScript sketch)
 ```ts
