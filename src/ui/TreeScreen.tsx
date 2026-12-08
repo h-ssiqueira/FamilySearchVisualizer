@@ -112,6 +112,8 @@ function FamilyTreeView({ services, rootId, onSignOut, onExpired }: FamilyTreeVi
               selectedId={selectedId}
               onSelect={(id) => setSelectedId((current) => (current === id ? undefined : id))}
               onCycleFamilies={tree.cycleFamilies}
+              onCycleParentFamilies={tree.cycleParentFamilies}
+              parentBusy={tree.parentBusy}
             />
             {selected ? (
               <PersonPanel

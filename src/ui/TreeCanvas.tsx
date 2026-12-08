@@ -20,7 +20,7 @@ const CULL_MARGIN = 300;
 const LABEL_MAX = 24;
 /** A pointer that moves less than this is a click on a card, not a drag of the canvas. */
 const DRAG_THRESHOLD = 4;
-/** The crossed-arrows symbol of the families button (OQ-23). */
+/** The crossed-arrows symbol of the families buttons (OQ-23, FR-19). */
 const FAMILIES_SYMBOL = '\u21C4';
 /** Space kept between a card and the edge of the viewport when the card is brought into view. */
 const REVEAL_MARGIN = 20;
@@ -91,11 +91,22 @@ interface TreeCanvasProps {
   selectedId?: PersonId;
   /** When given, every card gets a button that selects it (SDD FR-16). */
   onSelect?: (id: PersonId) => void;
-  /** When given, a card of a person with several families gets the families button (OQ-25). */
+  /** When given, a card of a person with several spouse families gets the families button (OQ-25). */
   onCycleFamilies?: (id: PersonId, total: number) => void;
+  /** When given, a card of a person with several parent families gets the parents button (FR-19). */
+  onCycleParentFamilies?: (id: PersonId, total: number) => void;
+  /** True while the parents of a chosen family load: the parents buttons wait (FR-19). */
+  parentBusy?: boolean;
 }
 
-export function TreeCanvas({ layout, selectedId, onSelect, onCycleFamilies }: TreeCanvasProps) {
+export function TreeCanvas({
+  layout,
+  selectedId,
+  onSelect,
+  onCycleFamilies,
+  onCycleParentFamilies,
+  parentBusy = false,
+}: TreeCanvasProps) {
   const t = useT();
   const viewportRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(viewportRef);
@@ -314,6 +325,7 @@ export function TreeCanvas({ layout, selectedId, onSelect, onCycleFamilies }: Tr
           </svg>
           {visible.map((entry) => {
             const families = entry.card.families;
+            const parents = entry.card.parentFamilies;
             return (
               <div
                 key={entry.card.id}
@@ -334,6 +346,21 @@ export function TreeCanvas({ layout, selectedId, onSelect, onCycleFamilies }: Tr
                     onClick={() => onSelect(entry.card.id)}
                     onKeyDown={(event) => onCardKeyDown(event, entry.card.id)}
                   />
+                ) : null}
+                {parents && onCycleParentFamilies ? (
+                  <button
+                    type="button"
+                    className="parent-cycle"
+                    style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}
+                    disabled={parentBusy}
+                    aria-label={t('families.parentCycle', {
+                      shown: parents.shown,
+                      total: parents.total,
+                    })}
+                    onClick={() => onCycleParentFamilies(entry.card.id, parents.total)}
+                  >
+                    {FAMILIES_SYMBOL} {parents.total}
+                  </button>
                 ) : null}
                 {families && onCycleFamilies ? (
                   <button
