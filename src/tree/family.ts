@@ -17,6 +17,9 @@ import {
 /** The family chosen with the crossed-arrows button, by person: an index into its unions (OQ-25). */
 export type FamilyChoices = ReadonlyMap<PersonId, number>;
 
+/** The parent family chosen with the parents button, by person: an index into its parent sets (FR-19). */
+export type ParentChoices = ReadonlyMap<PersonId, number>;
+
 function coupleKey(kind: 'p' | 'u', partnerIds: readonly PersonId[]): string {
   return `${kind}:${[...partnerIds].sort().join('+')}`;
 }
@@ -58,6 +61,22 @@ function spouseFamilies(
   };
 }
 
+/**
+ * The parent family to draw for a person (FR-19). Without a choice: the preferred one, as before.
+ * With a choice (the parents button): the chosen one, wrapping around. A person with one parent family
+ * gets no count; a person with several gets the count, so that the button can show the position.
+ */
+function parentFamilyOf(
+  sets: readonly Couple[],
+  chosen?: number,
+): { set?: Couple; families?: FamilyChoice } {
+  const defaultSet = preferredCouple(sets);
+  if (sets.length < 2) return { set: defaultSet };
+  const defaultIndex = defaultSet ? sets.indexOf(defaultSet) : 0;
+  const index = chosen !== undefined ? chosen % sets.length : defaultIndex;
+  return { set: sets[index], families: { total: sets.length, shown: index + 1 } };
+}
+
 /** Adds the spouses and children of a person's unions (SDD V2 for the root, V3 for others). */
 function addUnions(
   person: Person,
@@ -95,12 +114,14 @@ function addUnions(
 /**
  * V1: the line only. V2: plus every child of each couple shown (siblings of the people on the
  * line) and the spouses and children of the root. The relatives come as light cards here; their
- * details are loaded by `withDetails` (OQ-05).
+ * details are loaded by `withDetails` (OQ-05). `choices` picks the spouse families (OQ-25) and
+ * `parentChoices` the parent families (FR-19); without them the preferred ones are drawn.
  */
 export function buildFamilyView(
   tree: ViewTree,
   level: 'V1' | 'V2',
   choices?: FamilyChoices,
+  parentChoices?: ParentChoices,
 ): FamilyView {
   const cards = new Map<PersonId, FamilyCard>();
   const couples = new Map<string, FamilyCouple>();
@@ -118,7 +139,12 @@ export function buildFamilyView(
 
   for (const node of tree.nodes) {
     if (!('parentSets' in node.person)) continue;
-    const source = preferredCouple(node.person.parentSets);
+    const { set: source, families } = parentFamilyOf(
+      node.person.parentSets,
+      parentChoices?.get(node.id),
+    );
+    const owner = cards.get(node.id);
+    if (owner && families) cards.set(node.id, { ...owner, parentFamilies: families });
     if (!source) continue;
     const partnerIds = orderedPartnerIds(source, has);
     if (partnerIds.length === 0) continue;
