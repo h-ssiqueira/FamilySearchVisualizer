@@ -13,10 +13,12 @@ Failure paths: an empty value shows "Please enter an access token."; a token tha
 3. UI renders every emitted `ViewTree`; pending nodes show skeleton cards. The toolbar shows the progress ("Loading: N generations, M people", FR-12) and a **Pause** control.
 4. The user can choose "next generation" or "load all remaining" (unlimited depth); loading ends by itself when no more parents are known.
 
-## F3 – Switch to V2 / V3
+## F3 – Switch to V2 / V3, and choose a family
 1. User selects V2 → builder reuses cached V1 data, adds children of every couple from already-loaded responses (no calls for names).
 2. User selects V3 → builder queues details for each child (C requests), adds partners and their children as they arrive.
 3. Switching back to V1 does not discard cache.
+4. **Spouse families (OQ-25):** a person with several spouse families shows the crossed-arrows button on the top-right of the card; each press shows the next family, from the data already loaded.
+5. **Parent families (FR-19):** a person with several parent families shows the parents button on the top-left of the card. Each press shows the next parent family. The parents of a family not yet on the tree are drawn at once as light cards, then their details are requested, one request each, from the cache when known. A parent that fails keeps its light card (FR-33). While they load, the button is disabled. The view is built again from the same data, so no other request is made.
 
 ## F4 – Expand a card
 Light node → request full details if not cached → show dates, places, marriages, link to familysearch.org.
@@ -36,3 +38,4 @@ Changing view/root, or pressing **Pause**, aborts in-flight requests (`AbortCont
 
 ## Open points
 - Token lifetime: observe in use how long an accepted token lasts before the 401 of F6.
+- A chosen parent family with no parents on record shows no message yet (D4, TC-112).
