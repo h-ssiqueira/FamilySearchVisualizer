@@ -40,11 +40,12 @@ What is still missing to implement, summarized from the SDD. Each item points to
 - [ ] `3-interfaces.md`: move the diagram out of the Markdown (action A6; about 314 kB of base64).
 - [ ] Test strategy: the graph and login cases are described in the complementary files; the main table (`2-test-cases.md`) is updated on this branch.
 
-## 6. Code to clean up after the merges
+## 6. Code and tests to bring together after the merges
+- [ ] **Overlap fix (2D graph).** The correction that keeps the circles apart (4 collision passes per tick, direct position correction, a 120 px label box, cooldown up to 60 s) exists only in `feature/graph-3d` (and in `feature/graph-spacing`, whose merge state on `master` is not confirmed). This branch and `master` still have the older box force, whose correction fades as the simulation cools, so overlaps can remain. Merge `feature/graph-3d`, or port the fix, before relying on the 2D graph.
+- [ ] **Tests written in `feature/graph-3d` (commit `a1d6679`), not in this branch:** `ConfigError`, `ErrorBoundary`, `download`, `usePanZoom`, `exportImage` and `ForceGraphCanvas`. They come with that branch; run them once it is merged.
 - [ ] `boxCollisionForce` (2D collision) is removed only in `feature/graph-3d`. It stays in `master` until the 3D graph is merged; then the module design (section 3) must stop listing it.
 - [ ] `force-graph` (2D) is removed when the 3D graph is merged.
 - [ ] The relay (`relay/`, `src/relay/`) and the Google sign-in are removed only in `feature/remove-relay`; `feature/graph-3d` still has them until the branches are integrated.
-- [ ] `ErrorBoundary` and `ConfigError` now have tests; keep them in step with the catalogs.
 
 ## 7. Merge order and conflicts
 - [ ] Merge `feature/remove-relay` into `master` first (it removes the relay, the Google sign-in and the login address).
