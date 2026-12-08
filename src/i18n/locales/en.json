@@ -70,7 +70,8 @@
     "loading": "Loading the graph…"
   },
   "families": {
-    "cycle": "Show another family ({{shown}} of {{total}})"
+    "cycle": "Show another family ({{shown}} of {{total}})",
+    "parentCycle": "Show another parent family ({{shown}} of {{total}})"
   },
   "config": {
     "heading": "Configuration problem",
