@@ -59,8 +59,9 @@ describe('matchLocale / detectLocale', () => {
 
 describe('translate', () => {
   it('uses the locale catalog and falls back to English, then to the key', () => {
-    expect(translate('en', 'login.button')).toBe('Sign in with Google (FamilySearch)');
-    expect(translate('pt-BR', 'login.button')).toBe('Entrar com Google (FamilySearch)');
+    // The Google sign-in button was removed with the relay (FR-01); this key is on the token form.
+    expect(translate('en', 'login.manual.submit')).toBe('Continue with token');
+    expect(translate('pt-BR', 'login.manual.submit')).toBe('Continuar com o token');
     expect(translate('pt-BR', 'no.such.key')).toBe('no.such.key');
   });
 
