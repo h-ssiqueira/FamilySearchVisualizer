@@ -76,6 +76,12 @@ interface PositionedSprite {
   position: { y: number };
 }
 
+/** The WebGL renderer of the library: its canvas, and the call that draws one frame (R-G10). */
+interface RenderTarget {
+  domElement: HTMLCanvasElement;
+  render(scene: unknown, camera: unknown): void;
+}
+
 /** The marriage shows its date and place, as on the tree (TC-65). In 3D it is shown on hover. */
 function marriageText(link: PaintedLink): string {
   if (link.kind !== 'marriage') return '';
@@ -104,6 +110,9 @@ interface GraphHandle {
   onEngineStop(handler: () => void): GraphHandle;
   zoomToFit(ms: number): GraphHandle;
   cameraPosition(position: Vec3, lookAt: Vec3, transitionMs: number): GraphHandle;
+  renderer(): RenderTarget;
+  scene(): unknown;
+  camera(): unknown;
   d3Force(name: string): unknown;
   d3Force(name: string, force: unknown): GraphHandle;
   graphData(): GraphSnapshot;
@@ -273,11 +282,17 @@ export function ForceGraphCanvas({
     );
   }, [focus]);
 
-  /** Saves what is on the canvas as a PNG (FR-22, OQ-30). The canvas is the only thing in it. */
+  /**
+   * Saves what is on the canvas as a PNG (FR-22, OQ-30). A WebGL canvas is cleared once a frame is
+   * shown, so the scene is drawn again right before the canvas is read, in the same task (R-G10).
+   * The canvas is the only thing in the file.
+   */
   const exportPng = (): void => {
-    const canvas = containerRef.current?.querySelector('canvas');
-    if (!canvas) return;
-    canvas.toBlob((blob) => {
+    const handle = handleRef.current;
+    if (!handle) return;
+    const renderer = handle.renderer();
+    renderer.render(handle.scene(), handle.camera());
+    renderer.domElement.toBlob((blob) => {
       if (blob) downloadBlob('family-graph.png', blob);
     }, 'image/png');
   };
