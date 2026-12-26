@@ -18,7 +18,7 @@ Failure paths: an empty value shows "Please enter an access token."; a token tha
 2. User selects V3 → builder queues details for each child (C requests), adds partners and their children as they arrive.
 3. Switching back to V1 does not discard cache.
 4. **Spouse families (OQ-25):** a person with several spouse families shows the crossed-arrows button on the top-right of the card; each press shows the next family, from the data already loaded.
-5. **Parent families (FR-19):** a person with several parent families shows the parents button on the top-left of the card. Each press shows the next parent family. The parents of a family not yet on the tree are drawn at once as light cards, then their details are requested, one request each, from the cache when known. A parent that fails keeps its light card (FR-33). While they load, the button is disabled. The view is built again from the same data, so no other request is made.
+5. **Parent families (FR-19):** a person with several parent families shows the parents button on the top-left of the card, in every view. Once the tree is ready, the parents of every parent family are loaded in advance, one request each, from the cache when known (D2). Each press shows the next parent family, drawn from what is loaded; the other families stay in the cache, and their cards are removed when the choice goes back. A parent that fails keeps its light card (FR-33). While the parents load, the button is disabled. A family with no parents on record is shown with the message "No parents are recorded for this family." (D4).
 
 ## F4 – Expand a card
 Light node → request full details if not cached → show dates, places, marriages, link to familysearch.org.
@@ -38,4 +38,4 @@ Changing view/root, or pressing **Pause**, aborts in-flight requests (`AbortCont
 
 ## Open points
 - Token lifetime: observe in use how long an accepted token lasts before the 401 of F6.
-- A chosen parent family with no parents on record shows no message yet (D4, TC-112).
+- The parents button in V2 and V3, and the long-name check, are open in the browser (TC-110, TC-111).
