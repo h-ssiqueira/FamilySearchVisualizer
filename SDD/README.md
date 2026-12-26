@@ -10,19 +10,20 @@ Read-only, client-side web app that shows a FamilySearch family tree in progress
 | 3 | Architecture | [vision](3-architecture/1-arch-vision.md), [diagrams](3-architecture/2-diagrams.md), [technologies](3-architecture/3-technologies.md) |
 | 4 | Design | [data model](4-design/1-data-model.md), [modules](4-design/2-module-design.md), [interfaces](4-design/3-interfaces.md), [flows](4-design/4-flows.md), [UI spec](4-design/5-ui-spec.md), [API findings](4-design/6-api-findings.md), [force-graph view](4-design/7-force-graph-view.md) |
 | 5 | Security | [auth](5-security/1-auth-authorization.md), [controls](5-security/2-security-controls.md) |
-| 6 | Tests | [strategy](6-tests/1-strategy.md), [test cases](6-tests/2-test-cases.md), [loading states](6-tests/3-loading-states.md), [accessibility](6-tests/4-accessibility.md), [graph style](6-tests/5-graph-style.md) |
-| 7 | Operations | [deploy](7-operations/1-deploy.md), [monitoring](7-operations/2-monitoring.md), [backup & recovery](7-operations/3-backup-recovery.md), [scaffold checklist](7-operations/4-scaffold-checklist.md) |
+| 6 | Tests | [strategy](6-tests/1-strategy.md), [test cases](6-tests/2-test-cases.md), [loading states](6-tests/3-loading-states.md), [accessibility](6-tests/4-accessibility.md), [graph style](6-tests/5-graph-style.md), [login with the token only](6-tests/6-login-token-only.md) |
+| 7 | Operations | [deploy](7-operations/1-deploy.md), [monitoring](7-operations/2-monitoring.md), [backup & recovery](7-operations/3-backup-recovery.md), [scaffold checklist](7-operations/4-scaffold-checklist.md), **[implementation checklist](7-operations/5-implementation-checklist.md)** (what is still missing to implement, with the IDs that own each item) |
 | 8 | Attachments | [examples](8-attachments/examples.md), [glossary](8-attachments/glossary.md) |
 
 ## Conventions
 - IDs: `FR-xx` functional, `NFR-xx` non-functional, `ADR-xx` decisions, `TC-xx` test cases, `OQ-xx` open questions, `R-xx` risks.
 - Status tags: **Decided** (confirmed by the author), **Proposed** (drafted, needs confirmation), **Assumption** (inferred, verify), **Implemented** (code exists, not executed), **Removed** (requirement dropped by decision; its number is not reused).
 - Test cases are written in Gherkin, with tags for the test ID, requirements and level. A `# covered by:` line names the test file.
+- Work still to do is tracked in the [implementation checklist](7-operations/5-implementation-checklist.md); this README records decisions, not the to-do list.
 
 ## Decisions confirmed so far
 - Pure client-side SPA hosted on GitHub Pages (no backend).
-- Login (OQ-21 decided): the user signs in with Google through FamilySearch's identity service, at `https://ident.familysearch.org/oauth2/authorization/google` (first lines of `examples.md`); the app has no Google client or SDK, no OAuth client id, no redirect URI and no PKCE.
-- **Relay (FR-34):** the app reads the tree through a FamilySearch tab that the user opens from the app and marks with a bookmarklet. The bearer token is only a fallback. **Unverified:** whether the session cookie alone authorises the two endpoints (TC-52b).
+- **Login (FR-02, decided with the removal of the relay):** the user signs in with a FamilySearch access token that they provide. The token is kept in memory only and sent as `Authorization: Bearer` to the two FamilySearch endpoints. The app has no Google client, no sign-in button and no OAuth client id, redirect URI or PKCE.
+- **Relay removed (FR-34 removed):** the relay (a FamilySearch tab marked with a bookmarklet) was removed by decision, together with the sign-in with Google (FR-01 removed). Its open question (TC-52b, the session cookie) no longer applies.
 - **Auto-load (OQ-02 decided):** the first 4 generations load by themselves; the rest on request ("next" or "all").
 - **Progress and pause (FR-12):** while loading, the toolbar shows the generations and the people loaded so far. Pausing keeps what is loaded; "load next generation" resumes.
 - V1 ancestor depth is **unlimited**: loaded incrementally, generation by generation, always cancellable (ADR-09).
@@ -35,7 +36,7 @@ Read-only, client-side web app that shows a FamilySearch family tree in progress
 - **Empty state and retry (FR-20):** a person with no parents on record sees a message saying so. A person that could not be loaded has its own "try again" action, which shows the name when it is known.
 - **Keyboard navigation (NFR-06):** on the tree, the arrow keys move the focus to the nearest card in that direction and keep it in view. The graph has a keyboard-operable list of the same people; arrow navigation on the graph is not built yet.
 - **Large sibling groups (OQ-20 decided):** one long row, with pan and zoom. No wrapping into several rows.
-- **Card width (OQ-19 decided: flexible; OQ-22 decided: 250 px minimum, 360 px maximum, truncation with tooltip above the maximum).**
+- **Card width (OQ-19 superseded by OQ-22):** flexible, 250 px minimum and 360 px maximum; text above the maximum is truncated with a tooltip.
 - **Unavailable people (TC-43 decided):** a restricted or missing parent or spouse shows an "unavailable" card in its place (FR-38).
 - **Telemetry (OQ-11 decided): zero.** No analytics, no error reporting service, no third-party scripts (NFR-05). The only exception is the browser console, which lists each person that cannot be loaded (FR-39).
 - **Dates (NFR-08 vs FR-25 resolved):** complete dates stay `yyyy-MM-dd` in every locale (FR-25). Prose dates come localized from FamilySearch. Numbers and counts follow the locale (NFR-08).
@@ -44,7 +45,7 @@ Read-only, client-side web app that shows a FamilySearch family tree in progress
 - **Endpoints (OQ-06 resolved):** the app uses the endpoints exactly as in `8-attachments/examples.md` (the website's `platform/users/current` and `service/tree/tree-data/v8/person/{id}/details`); ADR-10 (documented API) is **not adopted** and stays as a fallback. What the samples show is in [API findings](4-design/6-api-findings.md).
 - **Languages (OQ-08 resolved):** English and Brazilian Portuguese (pt-BR), designed to be extended with more locales (ADR-11).
 - **URL (OQ-12 decided, confirmed by the author):** `https://h-ssiqueira.github.io/FamilySearchVisualizer/` (the repository name is the path). Vite `base` = `/FamilySearchVisualizer/`.
-- **Second page (implemented, see [force-graph view](4-design/7-force-graph-view.md)):** a 2D network at `#/graph`, drawn with the `force-graph` library over the same data and the same connection rules (FR-40 to FR-45). Each person is a circle coloured by gender, with the name under it; the cards stay on the tree page (FR-43). Solid lines for parents and children and for marriages, the marriage labelled with date and place. Layout is free (OQ-29 decided); the library is a separate chunk (OQ-31 decided); PNG export of the graph page (OQ-30 decided).
+- **Second page (implemented, see [force-graph view](4-design/7-force-graph-view.md)):** a 2D network at `#/graph` in `master`, drawn with the `force-graph` library over the same data and the same connection rules (FR-40 to FR-45). Each person is a circle coloured by gender, with the name under it; the cards stay on the tree page (FR-43). Solid lines for parents and children and for marriages, the marriage labelled with date and place. Layout is free (OQ-29 decided); the library is a separate chunk (OQ-31 decided); PNG export of the graph page (OQ-30 decided). The 3D version (spheres, camera focus, back-to-main button) is in `feature/graph-3d` and is not merged yet.
 - Developer key, app registration and FamilySearch's compatibility review are **out of scope** of this SDD (author's decision). No OAuth client id or redirect URI is used.
 - `4-design/3-interfaces.md` is a draw.io card/layout sketch with synthetic data; the [UI spec](4-design/5-ui-spec.md) is derived from it. `8-attachments/examples.md` holds real personal data and live credentials (action A3, urgent).
 
@@ -52,17 +53,17 @@ Read-only, client-side web app that shows a FamilySearch family tree in progress
 | ID | Action | Why |
 |----|--------|-----|
 | A1 | ~~Create developer account / register app~~ **Dropped** (out of scope) | – |
-| A2 | Run the spike in [arch vision](3-architecture/1-arch-vision.md): what the login address returns to a page on `github.io` (OQ-21), CORS for the two endpoints of `examples.md`, response shape and size, throttling | Confirms ADR-01 and ADR-02 are viable |
+| A2 | Run the spike in [arch vision](3-architecture/1-arch-vision.md): CORS for the two endpoints of `examples.md`, response shape and size, throttling. The question about the login redirect (OQ-21) is closed by the removal of the relay and of the Google sign-in. | Confirms ADR-01 is viable |
 | A3 | **URGENT, owner: the author** (will remove the file and clean the history). `8-attachments/examples.md` contains a live Bearer token / session cookie, e-mail, phone, helper PIN, IP address, ids and real people (one living). Sign out of FamilySearch everywhere, remove the file from the repository **and from Git history** (git filter-repo or BFG, force-push, and ask GitHub to purge cached views if the repository is or was public), then keep a redacted copy for the SDD. See [API findings](4-design/6-api-findings.md) section 6 | Account takeover risk and privacy of living people |
 | A6 | Move the diagram from `3-interfaces.md` to a `.drawio` / `.svg` file in `8-attachments/` and link it (the Markdown is 99 % base64) | Readability, repository size |
-| A7 | Execute the [scaffold checklist](7-operations/4-scaffold-checklist.md) (first settle its section 0 decisions) | Working, tested, deployable base for feature work |
+| A7 | Execute the [scaffold checklist](7-operations/4-scaffold-checklist.md) (first settle its section 0 decisions) and the [implementation checklist](7-operations/5-implementation-checklist.md) | Working, tested, deployable base for feature work |
 | A4 | ~~Ask FamilySearch developer support~~ **Dropped** (out of scope) | – |
 | A5 | ~~Decide OQ-06~~ **Done**: endpoints as in `examples.md` | – |
 
 ## Open questions
 | ID | Question | Affects |
 |----|----------|---------|
-| OQ-01 | ~~Google login mechanism~~ **Resolved:** Google is used through FamilySearch's identity service, at `https://ident.familysearch.org/oauth2/authorization/google`; the app never talks to Google. The address could not be opened for inspection (automated access blocked) and is not part of the documented OAuth flow. | 5-security |
+| OQ-01 | ~~Google login mechanism~~ **Removed with the Google sign-in** (see decisions). | 5-security |
 | OQ-02 | ~~Maximum generations~~ **Resolved: unlimited.** ~~How many to auto-load~~ **Decided: 4**, then on request. | FR-12, ADR-09 |
 | OQ-03 | ~~V2/V3 interpretation~~ **Resolved: confirmed.** | FR-13, FR-14 |
 | OQ-04 | ~~Several parent sets or spouses~~ **Decided:** show the preferred family (see decisions). | FR-19, data model |
@@ -80,9 +81,9 @@ Read-only, client-side web app that shows a FamilySearch family tree in progress
 | OQ-16 | ~~Unknown gender colour~~ **Decided:** neutral grey. | 4-design/5-ui-spec |
 | OQ-17 | ~~Several children / spouses~~ **Decided:** children side by side with room for spouses if they exist; several spouses at the same level; no spouse means no card. | 4-design/5-ui-spec |
 | OQ-18 | ~~Orientation~~ **Decided:** vertical, root at the bottom. | 4-design/5-ui-spec |
-| OQ-19 | ~~Card width~~ **Decided: flexible** (limits in OQ-22). | 4-design/5-ui-spec |
+| OQ-19 | ~~Card width~~ **Superseded by OQ-22:** flexible width, 250 to 360 px. | 4-design/5-ui-spec |
 | OQ-20 | ~~Very many children in one row~~ **Decided:** one long row, with pan and zoom; no wrapping. | 4-design/5-ui-spec |
-| OQ-21 | ~~How does the SPA get a token?~~ **Decided (author):** through the Google login address above, as in the first lines of `examples.md`. **Open verification:** the samples use the website's session id as Bearer token and run same-origin; a page on `github.io` cannot read that session, so the spike must prove how the token reaches the SPA. Fallbacks if not: paste the token; run on familysearch.org; small proxy (reverses ADR-01). The relay (FR-34) is the path in use. | ADR-01, ADR-02, auth, R-02 |
+| OQ-21 | ~~How does the SPA get a token?~~ **Resolved:** the user provides the access token (FR-02). The relay (FR-34) and the Google redirect were removed, so the redirect is no longer a path to verify. | ADR-01, ADR-02, auth, R-02 |
 | OQ-22 | ~~Flexible card width limits~~ **Decided:** 250 px minimum, 360 px maximum; text above the maximum is truncated with a tooltip. | FR-24, TC-61, TC-63, layout |
 | OQ-23 | ~~Form of the other-families indicator~~ **Decided:** a button with two crossed arrows ("change" symbol) on the card. | FR-19, FR-18, UI spec |
 | OQ-24 | ~~Form of the pedigree-collapse marker~~ **Decided:** an icon (see OQ-26). | TC-22, UI spec |

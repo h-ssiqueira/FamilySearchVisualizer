@@ -12,7 +12,6 @@ const valid: ConfigResult = {
   ok: true,
   config: {
     basePath: '/FamilySearchVisualizer/',
-    loginUrl: 'https://ident.familysearch.org/oauth2/authorization/google',
     apiBase: 'https://www.familysearch.org',
   },
 };
@@ -39,9 +38,9 @@ afterEach(() => {
 });
 
 describe('App', () => {
-  it('shows the login screen without a token', () => {
+  it('shows the token form on the login screen without a token (FR-02)', () => {
     renderApp();
-    expect(screen.getByRole('button', { name: /sign in with google/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Access token')).toBeInTheDocument();
   });
 
   it('shows the tree screen with a token and goes back to login on sign-out (TC-06)', async () => {
@@ -49,18 +48,23 @@ describe('App', () => {
     renderApp();
     expect(screen.getByRole('heading', { name: 'Your family tree' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(await screen.findByRole('button', { name: /sign in with google/i })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Access token')).toBeInTheDocument();
     expect(tokenStore.get()).toBeNull();
   });
 
   it('names the invalid settings instead of failing silently', () => {
-    renderApp({ ok: false, missing: ['VITE_FS_LOGIN_URL'] });
+    renderApp({ ok: false, missing: ['VITE_FS_API_BASE'] });
     expect(screen.getByRole('heading', { name: 'Configuration problem' })).toBeInTheDocument();
-    expect(screen.getByText('VITE_FS_LOGIN_URL')).toBeInTheDocument();
+    expect(screen.getByText('VITE_FS_API_BASE')).toBeInTheDocument();
+  });
+
+  it('sends the graph page back to the login screen without a token', () => {
+    renderApp(valid, ['/graph']);
+    expect(screen.getByLabelText('Access token')).toBeInTheDocument();
   });
 
   it('sends unknown routes back to the start', () => {
     renderApp(valid, ['/no/such/page']);
-    expect(screen.getByRole('button', { name: /sign in with google/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Access token')).toBeInTheDocument();
   });
 });

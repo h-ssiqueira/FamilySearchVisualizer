@@ -1,24 +1,9 @@
 export interface AppConfig {
   basePath: string;
-  loginUrl: string;
   apiBase: string;
 }
 
 export type ConfigResult = { ok: true; config: AppConfig } | { ok: false; missing: string[] };
-
-/** The login address must be an https address of familysearch.org (SDD auth, section 2). */
-export function isAllowedLoginUrl(raw: string): boolean {
-  try {
-    const url = new URL(raw);
-    const host = url.hostname.toLowerCase();
-    return (
-      url.protocol === 'https:' &&
-      (host === 'familysearch.org' || host.endsWith('.familysearch.org'))
-    );
-  } catch {
-    return false;
-  }
-}
 
 function httpsUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.trim() === '') return undefined;
@@ -30,21 +15,21 @@ function httpsUrl(value: unknown): string | undefined {
   }
 }
 
-/** Validates the public build-time settings. Names of the invalid ones are reported. */
+/**
+ * Validates the public build-time settings. Names of the invalid ones are reported. The sign-in
+ * uses the access token the user provides (FR-02), so no login address is needed.
+ */
 export function readConfig(env: Record<string, unknown>): ConfigResult {
   const missing: string[] = [];
-
-  const loginUrl = httpsUrl(env.VITE_FS_LOGIN_URL);
-  if (!loginUrl || !isAllowedLoginUrl(loginUrl)) missing.push('VITE_FS_LOGIN_URL');
 
   const apiBase = httpsUrl(env.VITE_FS_API_BASE);
   if (!apiBase) missing.push('VITE_FS_API_BASE');
 
-  if (!loginUrl || !apiBase || missing.length > 0) return { ok: false, missing };
+  if (!apiBase || missing.length > 0) return { ok: false, missing };
 
   const basePath =
     typeof env.VITE_BASE_PATH === 'string' && env.VITE_BASE_PATH !== '' ? env.VITE_BASE_PATH : '/';
-  return { ok: true, config: { basePath, loginUrl, apiBase } };
+  return { ok: true, config: { basePath, apiBase } };
 }
 
 export function loadConfig(): ConfigResult {

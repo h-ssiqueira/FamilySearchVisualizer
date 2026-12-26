@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { tokenStore } from './tokenStore';
 import { scrubUrl } from './scrubUrl';
-import { startLogin } from './login';
 
 describe('tokenStore', () => {
   it('keeps the token in memory, trims it and notifies subscribers', () => {
@@ -71,22 +70,5 @@ describe('scrubUrl (TC-08)', () => {
     const { host, replaceState } = hostAt(`${base}#/`);
     expect(scrubUrl(host)).toEqual({ changed: false });
     expect(replaceState).not.toHaveBeenCalled();
-  });
-});
-
-describe('startLogin (TC-02)', () => {
-  it('navigates to the configured FamilySearch login address', () => {
-    const navigate = vi.fn();
-    startLogin('https://ident.familysearch.org/oauth2/authorization/google', navigate);
-    expect(navigate).toHaveBeenCalledWith(
-      'https://ident.familysearch.org/oauth2/authorization/google',
-    );
-  });
-
-  it('refuses any other address', () => {
-    const navigate = vi.fn();
-    expect(() => startLogin('https://evil.example/login', navigate)).toThrow();
-    expect(() => startLogin('http://ident.familysearch.org/login', navigate)).toThrow();
-    expect(navigate).not.toHaveBeenCalled();
   });
 });

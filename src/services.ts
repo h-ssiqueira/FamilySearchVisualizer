@@ -12,15 +12,8 @@ export interface Services {
   queue?: RequestQueue;
 }
 
-export interface ServiceOptions {
-  /** How requests leave the browser. Defaults to a direct fetch; the relay supplies its own. */
-  transport?: typeof fetch;
-  /** Fallback mode needs the token; through the relay the session authorises the calls. */
-  requireToken?: boolean;
-}
-
-/** Wires the client to the transport, the token, the UI language, one queue and the cache. */
-export function createServices(config: AppConfig, options: ServiceOptions = {}): Services {
+/** Wires the client to the token, the UI language, one queue and the cache (SDD FR-02). */
+export function createServices(config: AppConfig): Services {
   // Throttling is normal on large trees: give a request more patience before it counts as a
   // failure of that one person (SDD FR-09, FR-33).
   const queue = new RequestQueue({ concurrency: 4, maxRetries: 8 });
@@ -29,8 +22,7 @@ export function createServices(config: AppConfig, options: ServiceOptions = {}):
     getToken: () => tokenStore.get(),
     getAcceptLanguage: () => acceptLanguageFor(getLocale()),
     queue,
-    fetchImpl: options.transport,
-    requireToken: options.requireToken ?? true,
+    requireToken: true,
   });
   return { client, source: createPersonSource(client, personCache), queue };
 }
