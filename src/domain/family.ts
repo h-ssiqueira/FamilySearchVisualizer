@@ -10,6 +10,8 @@ export type CardRole = 'line' | 'sibling' | 'spouse' | 'child';
 export interface FamilyChoice {
   total: number;
   shown: number;
+  /** Parent families only: the family shown has no parents on record (FR-19, TC-112). */
+  empty?: boolean;
 }
 
 export interface FamilyCard {
@@ -23,8 +25,8 @@ export interface FamilyCard {
   /** Set when the person has more than one family: the crossed-arrows button shows them (OQ-23, OQ-25). */
   families?: FamilyChoice;
   /**
-   * Set when the person has more than one parent family: the parents button shows them (FR-19, plan
-   * in `4-design/8-parent-families-button.md`). It is separate from `families`, since a card can have
+   * Set when the person has more than one parent family: the parents button shows them (FR-19, plan in
+   * `4-design/8-parent-families-button.md`). It is separate from `families`, since a card can have
    * both kinds of family at once.
    */
   parentFamilies?: FamilyChoice;

@@ -64,17 +64,23 @@ function spouseFamilies(
 /**
  * The parent family to draw for a person (FR-19). Without a choice: the preferred one, as before.
  * With a choice (the parents button): the chosen one, wrapping around. A person with one parent family
- * gets no count; a person with several gets the count, so that the button can show the position.
+ * gets no count; a person with several gets the count, so that the button can show the position. A
+ * family with no partner on record is marked `empty` (TC-112).
  */
 function parentFamilyOf(
-  sets: readonly Couple[],
+  sets: Couple[],
   chosen?: number,
 ): { set?: Couple; families?: FamilyChoice } {
   const defaultSet = preferredCouple(sets);
   if (sets.length < 2) return { set: defaultSet };
   const defaultIndex = defaultSet ? sets.indexOf(defaultSet) : 0;
   const index = chosen !== undefined ? chosen % sets.length : defaultIndex;
-  return { set: sets[index], families: { total: sets.length, shown: index + 1 } };
+  const set = sets[index];
+  const empty = set !== undefined && set.partner1 === undefined && set.partner2 === undefined;
+  return {
+    set,
+    families: { total: sets.length, shown: index + 1, ...(empty ? { empty: true } : {}) },
+  };
 }
 
 /** Adds the spouses and children of a person's unions (SDD V2 for the root, V3 for others). */

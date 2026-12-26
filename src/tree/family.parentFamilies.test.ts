@@ -27,6 +27,9 @@ const parentSet = (father: string, mother: string, preferred: boolean): Couple =
   preferred,
 });
 
+/** A parent family with no parents on record (TC-112). */
+const emptySet = (): Couple => ({ children: [ref('R', 'male')], preferred: false });
+
 function treeWith(sets: Couple[]): ViewTree {
   return {
     view: 'V1',
@@ -90,5 +93,12 @@ describe('parent families of a person (FR-19)', () => {
     const view = buildFamilyView(withoutSecond, 'V1', undefined, new Map([['R', 1]]));
     expect(parentsOfRoot(view)).toEqual([]);
     expect(rootCard(view)?.parentFamilies).toEqual({ total: 2, shown: 2 });
+  });
+
+  it('marks a chosen parent family with no parents on record as empty (TC-112)', () => {
+    const sets = [parentSet('F1', 'M1', true), emptySet()];
+    const view = buildFamilyView(treeWith(sets), 'V1', undefined, new Map([['R', 1]]));
+    expect(parentsOfRoot(view)).toEqual([]);
+    expect(rootCard(view)?.parentFamilies).toEqual({ total: 2, shown: 2, empty: true });
   });
 });
