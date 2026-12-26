@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { UnauthorizedError } from '@/api';
 import { cardLines, type PersonId, type ViewLevel } from '@/domain';
 import { toGraphData } from '@/graph';
@@ -12,6 +12,25 @@ import { TreeToolbar } from './TreeToolbar';
 import { useCurrentUser } from './useCurrentUser';
 import { useFamilyTree } from './useFamilyTree';
 import { useQueueWait } from './useQueueWait';
+
+/**
+ * The row the keyboard moves to from `index`: the arrow keys go one row up or down, and Home and End
+ * go to the first and the last row (NFR-06). Any other key stays where it is.
+ */
+function rowAfterKey(key: string, index: number, last: number): number | undefined {
+  switch (key) {
+    case 'ArrowDown':
+      return Math.min(index + 1, last);
+    case 'ArrowUp':
+      return Math.max(index - 1, 0);
+    case 'Home':
+      return 0;
+    case 'End':
+      return last;
+    default:
+      return undefined;
+  }
+}
 
 interface GraphViewProps {
   services: Services;
@@ -31,6 +50,7 @@ function GraphView({ services, rootId, onSignOut, onExpired }: GraphViewProps) {
   const [selectedId, setSelectedId] = useState<PersonId | undefined>(undefined);
   // A request to move the camera. A new nonce asks for the same person again.
   const [focus, setFocus] = useState<{ id: PersonId; nonce: number } | undefined>(undefined);
+  const rowButtons = useRef(new Map<PersonId, HTMLButtonElement>());
   const requestFocus = (id: PersonId): void =>
     setFocus((previous) => ({ id, nonce: (previous?.nonce ?? 0) + 1 }));
   const tree = useFamilyTree({
@@ -44,8 +64,18 @@ function GraphView({ services, rootId, onSignOut, onExpired }: GraphViewProps) {
   const selected = data?.nodes.find((node) => node.id === selectedId)?.card;
   const rootCard = data?.nodes.find((node) => node.id === rootId)?.card;
   const rootName = rootCard ? cardLines(rootCard.person).name : '';
+  const rowIds = data ? data.nodes.map((node) => node.id) : [];
   const onSelect = (id: PersonId): void =>
     setSelectedId((current) => (current === id ? undefined : id));
+
+  /** The arrow keys move the focus between the people of the list; Enter or Space selects (NFR-06). */
+  const onRowKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
+    const target = rowAfterKey(event.key, index, rowIds.length - 1);
+    if (target === undefined) return;
+    event.preventDefault();
+    const id = rowIds[target];
+    if (id !== undefined) rowButtons.current.get(id)?.focus();
+  };
 
   return (
     <>
@@ -99,15 +129,20 @@ function GraphView({ services, rootId, onSignOut, onExpired }: GraphViewProps) {
           <section aria-label={t('graph.listHeading')} style={{ width: '14rem', overflow: 'auto' }}>
             <h2 style={{ fontSize: '1rem' }}>{t('graph.listHeading')}</h2>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-              {data.nodes.map((node) => {
+              {data.nodes.map((node, index) => {
                 const lines = cardLines(node.card.person);
                 return (
                   <li key={node.id} style={{ margin: '0.25rem 0' }}>
                     <button
+                      ref={(element) => {
+                        if (element) rowButtons.current.set(node.id, element);
+                        else rowButtons.current.delete(node.id);
+                      }}
                       type="button"
                       className="button button--toggle"
                       aria-pressed={selectedId === node.id}
                       onClick={() => onSelect(node.id)}
+                      onKeyDown={(event) => onRowKeyDown(event, index)}
                     >
                       {lines.name}
                     </button>

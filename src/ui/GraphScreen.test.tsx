@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser, Gender, Person, PersonRef } from '@/domain';
 import { DEFAULT_LOCALE, setLocale } from '@/i18n';
@@ -168,5 +168,42 @@ describe('GraphScreen (FR-40, FR-44, FR-45)', () => {
   it('offers the PNG export of the canvas (FR-22, OQ-30)', async () => {
     render(<GraphScreen services={fakeServices()} onSignOut={vi.fn()} onExpired={vi.fn()} />);
     expect(await screen.findByRole('button', { name: 'Export as PNG' })).toBeInTheDocument();
+  });
+
+  it('moves between the people of the list with the arrow keys, Home and End (NFR-06)', async () => {
+    render(<GraphScreen services={fakeServices()} onSignOut={vi.fn()} onExpired={vi.fn()} />);
+    await screen.findByRole('button', { name: 'R Example' });
+    const list = screen.getByRole('region', { name: 'People on the graph' });
+    const rows = within(list).getAllByRole('button');
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    const second = rows[1];
+    if (!first || !last || !second) throw new Error('the list has three people');
+
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(second).toHaveFocus();
+
+    fireEvent.keyDown(second, { key: 'End' });
+    expect(last).toHaveFocus();
+
+    fireEvent.keyDown(last, { key: 'ArrowUp' });
+    expect(rows[rows.length - 2]).toHaveFocus();
+
+    fireEvent.keyDown(rows[rows.length - 2] as HTMLElement, { key: 'Home' });
+    expect(first).toHaveFocus();
+  });
+
+  it('keeps the first person focused when the arrow key goes up from the top', async () => {
+    render(<GraphScreen services={fakeServices()} onSignOut={vi.fn()} onExpired={vi.fn()} />);
+    await screen.findByRole('button', { name: 'R Example' });
+    const rows = within(screen.getByRole('region', { name: 'People on the graph' })).getAllByRole(
+      'button',
+    );
+    const first = rows[0];
+    if (!first) throw new Error('the list has people');
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowUp' });
+    expect(first).toHaveFocus();
   });
 });
