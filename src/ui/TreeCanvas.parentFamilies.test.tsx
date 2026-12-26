@@ -14,7 +14,7 @@ const person = (id: string, gender: Gender): Person => ({
 });
 
 /** R has two parent families; the button sits on the card (FR-19, plan in 8-parent-families-button.md). */
-function viewWith(parentFamilies?: { total: number; shown: number }): FamilyView {
+function viewWith(parentFamilies?: { total: number; shown: number; empty?: boolean }): FamilyView {
   return {
     view: 'V1',
     rootId: 'R',
@@ -66,7 +66,7 @@ describe('parents button on a card (FR-19)', () => {
     expect(screen.queryByRole('button', { name: /parent family/ })).toBeNull();
   });
 
-  it('waits, disabled, while the parents of a chosen family load', () => {
+  it('waits, disabled, while the parents of the other families load', () => {
     render(
       <TreeCanvas
         layout={layoutFamily(viewWith({ total: 2, shown: 2 }))}
@@ -77,5 +77,25 @@ describe('parents button on a card (FR-19)', () => {
     expect(
       screen.getByRole('button', { name: 'Show another parent family (2 of 2)' }),
     ).toBeDisabled();
+  });
+
+  it('says so when the parent family shown has no parents on record (TC-112)', () => {
+    render(
+      <TreeCanvas
+        layout={layoutFamily(viewWith({ total: 2, shown: 2, empty: true }))}
+        onCycleParentFamilies={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('No parents are recorded for this family.')).toBeInTheDocument();
+  });
+
+  it('says nothing when the parent family shown has parents', () => {
+    render(
+      <TreeCanvas
+        layout={layoutFamily(viewWith({ total: 2, shown: 1 }))}
+        onCycleParentFamilies={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('No parents are recorded for this family.')).toBeNull();
   });
 });

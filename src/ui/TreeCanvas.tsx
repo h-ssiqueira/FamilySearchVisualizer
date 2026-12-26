@@ -95,7 +95,7 @@ interface TreeCanvasProps {
   onCycleFamilies?: (id: PersonId, total: number) => void;
   /** When given, a card of a person with several parent families gets the parents button (FR-19). */
   onCycleParentFamilies?: (id: PersonId, total: number) => void;
-  /** True while the parents of a chosen family load: the parents buttons wait (FR-19). */
+  /** True while the parents of the other families load: the parents buttons wait (FR-19). */
   parentBusy?: boolean;
 }
 
@@ -361,6 +361,15 @@ export function TreeCanvas({
                   >
                     {FAMILIES_SYMBOL} {parents.total}
                   </button>
+                ) : null}
+                {parents?.empty ? (
+                  <p
+                    className="parent-empty"
+                    role="status"
+                    style={{ position: 'absolute', top: 34, left: 4, zIndex: 2, margin: 0 }}
+                  >
+                    {t('families.parentEmpty')}
+                  </p>
                 ) : null}
                 {families && onCycleFamilies ? (
                   <button
