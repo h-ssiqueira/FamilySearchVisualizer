@@ -1,6 +1,6 @@
 # Software Design Document: force-graph view (second page, 3D)
 
-Status: **Implemented, not executed.** The graph is a 3D network drawn with WebGL (`3d-force-graph`). The layout, bundle and export decisions are **Decided** (OQ-29, OQ-30, OQ-31). The people are spheres, not cards (FR-43). The spacing is set for a tree of about 200 people (OQ-27, first values).
+Status: **Implemented.** The graph is a 3D network drawn with WebGL (`3d-force-graph`). The CI pipeline passes (typecheck, lint, tests, build and end-to-end), so the lock file and the pinned versions install. The browser checks in section 13 are still open. The layout, bundle and export decisions are **Decided** (OQ-29, OQ-30, OQ-31). The people are spheres, not cards (FR-43). The spacing is set for a tree of about 200 people (OQ-27, first values).
 
 ## 1. Purpose
 A second page shows the people and relations of the tree as a 3D force-directed network, drawn in WebGL with the library [`3d-force-graph`](https://github.com/vasturiano/3d-force-graph) (MIT licence, built on `three.js` and `d3-force-3d`). The graph is for seeing how relatives connect in space; the tree page remains the reference for reading the pedigree with full cards.
@@ -47,30 +47,26 @@ There is no force towards a generation row. Ancestors may end up beside their de
 - **Back to the main person (FR-44):** a button at the top left of the graph goes back to the root of the tree, the person who started the links. It uses the same focus, so it can be pressed again after the camera has moved away.
 - **Hover:** a person shows the full name (the library's node label); a marriage line shows the date and place (the library's link label). In 3D the marriage date and place are on hover only (OQ-32).
 - **Keyboard and screen readers:** a WebGL canvas cannot be read by assistive technology. Every person is therefore also listed in an accessible list (FR-45); selecting a row selects the person. Moving between people with the arrow keys is not built (see `6-tests/4-accessibility.md`).
-- **Export:** a PNG of the canvas, saved as `family-graph.png` (OQ-30). It contains only the canvas, not the list or the panel. A WebGL canvas may come out blank unless it keeps its drawing buffer; this is to be checked in the browser (TC-80, R-G10).
+- **Export:** a PNG of the canvas, saved as `family-graph.png` (OQ-30). It contains only the canvas, not the list or the panel. The scene is drawn again right before the canvas is read, in the same task: a WebGL canvas is cleared once a frame is shown, so reading it later gives a blank image (R-G10). The order is covered by a unit test (`ForceGraphCanvas.test.tsx`); the file itself is checked in the browser (section 13).
 
 ## 7. Module placement, bundle and dependency
 | Layer | Change | Dependency rule |
 |-------|--------|-----------------|
 | `src/graph/` | pure functions: `FamilyView` to nodes and links; node text; the 3D collision force | imports `domain` and `tree` only |
-| `src/ui/GraphScreen.tsx`, `ForceGraphCanvas.tsx` | the page and the library instance; the focus requests; the accessible list; the constants | `ui` may import `graph` and `tree` |
+| `src/ui/GraphScreen.tsx`, `ForceGraphCanvas.tsx` | the page and the library instance; the focus requests; the accessible list; the constants; the PNG export | `ui` may import `graph` and `tree` |
 | `src/App.tsx` | route `#/graph`, loaded with `lazy()` | unchanged rules |
 | `src/ui/TreeScreen.tsx` | link to the graph page | unchanged |
 
 **Bundle (OQ-31 decided): separate chunk.** The graph page is loaded with a dynamic `import()` when the route is opened, so the tree page does not download the library or `three.js`. TC-91 checks the separation.
 
-**Build size (pending decision).** The graph chunk is about 1.5 MB (about 400 kB gzipped), because of `three.js`, and the build warns that some chunks are larger than 500 kB. Two options are open, and neither is applied yet: raise the warning limit (`build.chunkSizeWarningLimit`), or split `three.js` into its own chunk (`manualChunks`). Either one is a decision for the author; until then, the build keeps the warning.
+**Build size (pending decision).** The graph chunk is about 1.5 MB (about 400 kB gzipped), because of `three.js`, and the build warns that some chunks are larger than 500 kB. Two options are open, and neither is applied yet: raise the warning limit (`build.chunkSizeWarningLimit`), or split `three.js` into its own chunk (`manualChunks`). Either one is a decision for the author; until then, the build keeps the warning. The CI pipeline passes with the warning.
 
 **Dependencies:**
-- `3d-force-graph`, pinned to **1.76.3**. It brings `three.js` (any version from 0.118 to below 1.0) and `d3-force-3d` as its own dependencies. The pin comes from the library's published versions; check it with `npm view 3d-force-graph version` before the lock file is regenerated.
-- `three-spritetext`, pinned to **1.10.0** (MIT). It draws the labels as text sprites.
+- `3d-force-graph`, pinned to **1.76.3**. It brings `three.js` (any version from 0.118 to below 1.0) and `d3-force-3d` as its own dependencies. The pin is installed by the CI (`npm ci`), which only succeeds when the version exists.
+- `three-spritetext`, pinned to **1.10.0** (MIT). It draws the labels as text sprites. Installed by the CI in the same way.
 - `force-graph` (the 2D library) is **removed**: the graph is 3D.
 
-**Lock file.** `package-lock.json` must match `package.json`. Two ways to keep them in sync:
-1. **Automatic (workflow `sync-lockfile.yml`, once it is committed):** when `package.json` changes on a branch other than `master`, the workflow runs `npm install --package-lock-only` and commits the updated lock file to the same branch. It can also be started by hand from the Actions tab. The commit is made with `GITHUB_TOKEN`, so it does not start the CI of that commit: the next push runs it.
-2. **Manual:** `npm install`, then `npm ci` to check, then commit both files.
-
-The CI installs with `npm ci` when the lock file exists. A mismatch fails the install with `Missing ... from lock file`; the sync workflow prevents that for branches where it runs.
+**Lock file.** `package-lock.json` matches `package.json` on this branch: the CI installs it with `npm ci`, and the pipeline passes. Any later change to the dependencies needs the lock file regenerated in the same commit, either by `npm install` locally or by the `sync-lockfile.yml` workflow when it is committed.
 
 ## 8. Security and privacy
 - The libraries are bundled, not loaded from a CDN, so the existing CSP (`script-src 'self'`) holds (`5-security/2-security-controls.md`). WebGL needs no network access.
@@ -92,14 +88,14 @@ A WebGL canvas is not readable by assistive technology, so the accessible list (
 | R-G2 | A WebGL canvas is not accessible | Accessible list (FR-45) |
 | R-G3 | A third-party library is abandoned or changes its API | Pinned versions; the library is used through one interface (`GraphHandle`) in `ForceGraphCanvas.tsx` |
 | R-G4 | Text sprites are blurry on high-density screens | Labels are drawn at a fixed height; check on a high-density screen (TC-98) |
-| R-G5 | A version pin does not exist on npm, or the lock file is out of sync | Section 7: `npm view`, then `npm install` and `npm ci` before commit |
+| R-G5 | A version pin does not exist on npm, or the lock file is out of sync | Resolved for this branch: the CI installs with `npm ci` and passes. Repeat the check after any dependency change |
 | R-G6 | Long names overlap on dense graphs | Labels are sprites at fixed size and not cut (TC-100); the collision keeps the spheres apart in 3D; hover shows the full name |
 | R-G7 | A larger spacing makes the graph too wide to see at once | Zoom to fit when the layout settles; orbit, zoom and the focus button; the tree page remains for the detailed reading |
 | R-G8 | Parent-child and marriage lines look alike at a small size | Different width (1 and 2.5 units) and colour (line and accent); the marriage carries the date and place on hover |
 | R-G9 | WebGL is not available in the browser | The page shows the list of people (FR-45) and a message; the tree page is unaffected |
-| R-G10 | The PNG export of a WebGL canvas comes out blank | Check in the browser (TC-80); if blank, render the scene once before reading the canvas, or drop the PNG from this page |
+| R-G10 | The PNG export of a WebGL canvas comes out blank | Fixed in code: the scene is drawn right before the canvas is read (`8f44d4d`, unit test `9aaa88d`). Still to check in the browser (section 13) |
 | R-G11 | The focus button moves the camera to a point where a person is hidden behind another | The camera stands 120 units in front and a little above; the user can orbit from there; the focus can be pressed again |
-| R-G12 | The chunk of the graph is large, and the build warns about it | Section 7: a decision is pending (warning limit, or a separate chunk for `three.js`) |
+| R-G12 | The chunk of the graph is large, and the build warns about it | Section 7: a decision is pending (warning limit, or a separate chunk for `three.js`); the pipeline passes with the warning |
 
 ## 12. Open questions
 | ID | Question | Status |
@@ -107,8 +103,16 @@ A WebGL canvas is not readable by assistive technology, so the accessible list (
 | OQ-27 | Distances of the link and couple forces, the charge strength, the collision radius and the cooldown, in 3D units. | **Decided for the first version:** 200 units parent-child, 120 units marriage, charge -300, collision radius 14 (minimum 34 units between centres), cooldown up to 60 s. Tune on a real tree of about 200 people |
 | OQ-28 | Culling and a spatial index for the collision force: needed at 1,000 people, or not? | Open, decide after measuring (TC-90) |
 | OQ-29 | Layout: generations forced into rows, or free? | **Decided: free force layout**, with the same connection rules |
-| OQ-30 | Export from the graph page (PNG of the canvas). | **Decided: after the first implementation**; PNG implemented (section 6), to be checked (R-G10) |
+| OQ-30 | Export from the graph page (PNG of the canvas). | **Decided: after the first implementation**; PNG implemented (section 6), with the blank-image fix (R-G10); the browser check is open |
 | OQ-31 | Bundle: main, or separate chunk? | **Decided: separate chunk** (section 7) |
 | OQ-32 | Marriage date and place in 3D: on hover only (proposed), or always written along the line? | Proposed: hover only, because a text on every line makes the 3D scene unreadable; confirm after the first look |
 | OQ-33 | Distance of the camera when a person is focused (proposed: 120 units). | Open, tune after the first look |
-| OQ-34 | Build size: raise the chunk-size warning limit, or split `three.js` into its own chunk? (R-G12) | **Pending decision by the author**; the build keeps the warning until then |
+| OQ-34 | Build size: raise the chunk-size warning limit, or split `three.js` into its own chunk? (R-G12) | **Pending decision by the author**; the build keeps the warning until then. Proposed: raise the limit to 1600, because the chunk only loads on the graph page |
+
+## 13. Checks still open (browser)
+- Spheres, labels and the gender symbol (TC-98); white spheres for unexpected and unavailable data (TC-99); long labels (TC-100).
+- Camera focus and back to the main person (TC-102, TC-103).
+- Marriage hover and line widths (TC-104, TC-105).
+- Click on a canvas node (TC-88); the list with the keyboard (TC-89).
+- PNG export is not blank (R-G10, TC-80).
+- Performance with 300 and 1,000 people (TC-90) and the separate chunk (TC-91).
