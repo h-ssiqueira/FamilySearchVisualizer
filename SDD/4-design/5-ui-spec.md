@@ -31,14 +31,18 @@ Field rules (proposal):
 | Id | Shown as text; links to the person page on familysearch.org (FR-18) |
 | Missing data | The line stays (fixed height) with a dash or stays empty; never shows "undefined" |
 
-### 1.1 Special states of a card (implemented)
-| State | Shown as | Requirement |
-|-------|----------|-------------|
+### 1.1 Special states and buttons of a card (implemented)
+| State or control | Shown as | Requirement |
+|------------------|----------|-------------|
 | Unexpected response | The dates line says "Unexpected response"; the person keeps its place | FR-36, TC-15 |
 | Not available (restricted, not found) | An unavailable card in place of the person; its branch ends | FR-38, TC-43 |
 | Repeated ancestor (pedigree collapse) | The 🔄 symbol on the card; the second occurrence is not drawn again (OQ-24, OQ-26) | FR-11 (removed; kept by TC-22), TC-22 |
-| Other families (person with several spouse families) | A button with two crossed arrows and the number of families; each press shows the next family on the same card (OQ-23, OQ-25) | FR-19, TC-81 |
+| Other spouse families (person with several spouse families) | A button with two crossed arrows on the **top-right** and the number of families; each press shows the next family on the same card (OQ-23, OQ-25) | FR-19, TC-81 |
+| Other parent families (person with several parent families) | A button with two crossed arrows on the **top-left**, with the position (for example "1 of 2"); each press shows the next parent family. The parents of every parent family are loaded in advance; only the family shown is drawn. The button is disabled while the parents load. Label: "Show another parent family (1 of 2)" (D1, D2, D3) | FR-19, TC-81, TC-107, TC-108, TC-111 |
+| Parent family with no parents on record | The message "No parents are recorded for this family." under the parents button, while that family is shown (D4) | FR-19, TC-112 |
 | Failed to load | Listed under "People not loaded" with its own "Try again" action (the name when known) | FR-20, FR-33, TC-46 |
+
+The two family buttons never share a corner: the parents button is on the left, the spouses button on the right.
 
 ## 2. Family unit layout (as drawn)
 ```
@@ -81,6 +85,8 @@ Orientation (vertical, root at the bottom) is **final** (OQ-18).
 | V2 | Same, plus every child of each couple, side by side in a row below that couple (siblings of the ancestor on the line) |
 | V3 | Same, plus each child's spouse(s) on the right at the same level with marriage links (only if they exist), and each union's children below |
 
+The parents buttons (section 1.1) appear in all three views.
+
 ## 4. Keyboard navigation and accessibility (NFR-06)
 - On the tree, the arrow keys move the focus to the nearest card in that direction, and the canvas pans so that the card is in view (implemented; TC-50 for the component level).
 - The focus style is visible on the card buttons and on the controls.
@@ -91,7 +97,7 @@ Orientation (vertical, root at the bottom) is **final** (OQ-18).
 The graph page draws the same people as spheres with their names, not as cards. Its layout, spacing and interaction are in [force-graph view](4-design/7-force-graph-view.md) and the requirements FR-40 to FR-45.
 
 ## 6. Requirements and tests derived
-New or changed items are in [functional requirements](../2-requirements/1-functional.md) (FR-17, FR-24 to FR-30, FR-36, FR-38, FR-19, FR-20) and [test cases](../6-tests/2-test-cases.md) (TC-61 to TC-71, TC-15, TC-22, TC-43, TC-81).
+New or changed items are in [functional requirements](../2-requirements/1-functional.md) (FR-17, FR-19, FR-24 to FR-30, FR-36, FR-38, FR-20) and [test cases](../6-tests/2-test-cases.md) (TC-61 to TC-71, TC-15, TC-22, TC-43, TC-81); the parent families cases are in [parent families](../6-tests/7-parent-families.md) (TC-107 to TC-113).
 
 ## 7. Decisions and open questions
 | ID | Topic | Status |
@@ -104,3 +110,4 @@ New or changed items are in [functional requirements](../2-requirements/1-functi
 | OQ-20 | Families with very many children in one row | **Decided:** one long row, with pan and zoom; no wrapping |
 | OQ-22 | Card width limits | **Decided:** 250 px minimum, 360 px maximum; truncation with tooltip above the maximum |
 | OQ-23 to OQ-26 | Other families and pedigree-collapse markers | **Decided** (see section 1.1) |
+| FR-19 plan, D1 to D4 | Parent families button: every view; preloading; position label; message for an empty family | **Decided and built** (see section 1.1 and `4-design/8-parent-families-button.md`) |

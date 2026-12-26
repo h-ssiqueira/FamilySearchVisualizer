@@ -124,7 +124,7 @@ Person "1" o-- "0..2" LifeEvent
 1. **Identity**: `PersonId` (e.g. `GJ8L-919`) is the only key. The same person reached by two paths (pedigree collapse) is one card in the view and is marked as repeated.
 2. **Light vs full**: a `PersonRef` inside another person's response is *light* (id, name, gender, and the state flags). A `Person` loaded from its own details endpoint is *full* (dates, places, relatives). Views work with light data and load the full data on demand (FR-37 for V2 and V3).
 3. **Parent order**: `parent1`/`parent2` are not guaranteed to be father/mother. Placement in the tree: male left, female right; otherwise `parent1` left (OQ-10).
-4. **Several parent sets / spouses**: the model keeps all; views show the preferred family (`Couple.preferred`) or, when none is flagged, the first (parents) or every spouse (unions); the rest is reachable through the families button (OQ-04, OQ-25).
+4. **Several parent sets / spouses**: the model keeps all. Views show the preferred family (`Couple.preferred`) or, when none is flagged, the first (parents) or every spouse (unions). Parent families: the parents of every parent family of the people on the tree are loaded in advance (D2), and only the family chosen with the parents button is drawn; spouse families are reached through the families button (OQ-04, OQ-25, FR-19).
 5. **Dates are text**, not `Date` objects: genealogical dates can be partial, approximate or ranges (`formalText` follows a GEDCOM X-style format). Parsing is only for display.
 6. **Names** come from user-generated content: treat as untrusted text (see security controls).
 
@@ -138,11 +138,13 @@ ViewTree   { view: "V1"; root: PersonId; nodes: TreeNode[]; edges: TreeEdge[];
 TreeNode   { id; person: Person | PersonRef; generation: number; slot: number; role: "root" | "ancestor" }
 TreeEdge   { from: PersonId; to: PersonId; kind: "parent" }
 
-FamilyView { view: "V2" | "V3"; rootId: PersonId; cards: FamilyCard[]; couples: FamilyCouple[] }
-FamilyCard { id; person: Person | PersonRef; role; row: number; families?: { shown; total } }
+FamilyView { view: "V1" | "V2" | "V3"; rootId: PersonId; cards: FamilyCard[]; couples: FamilyCouple[] }
+FamilyCard { id; person: Person | PersonRef; role; row: number;
+             families?: { shown; total };                         // spouse families (OQ-25)
+             parentFamilies?: { shown; total; empty? } }          // parent families (FR-19); empty: no parents on record (TC-112)
 FamilyCouple { id; kind: "parents" | "union"; partnerIds: PersonId[]; childIds: PersonId[]; event?: LifeEvent }
 ```
-`pending` and `failed` let the UI render progressively and offer a retry per person.
+`pending` and `failed` let the UI render progressively and offer a retry per person. `families` and `parentFamilies` are separate on purpose: a card can have both kinds of family at once.
 
 The graph page reads the same `FamilyView` and turns it into nodes and links (`src/graph/graphData.ts`); the node keeps the card, and the links follow the connection rules of the tree (FR-42).
 
