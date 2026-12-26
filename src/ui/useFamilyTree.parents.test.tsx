@@ -59,32 +59,48 @@ const hasParents = (
     (couple) => couple.kind === 'parents' && couple.partnerIds.join('+') === ids,
   ) ?? false;
 
-describe('parent families on press (FR-19, plan in 8-parent-families-button.md)', () => {
-  it('loads the parents of the chosen family once, and draws them', async () => {
+const hasCard = (family: ReturnType<typeof useFamilyTree>['family'], id: string): boolean =>
+  family?.cards.some((card) => card.id === id) ?? false;
+
+describe('parent families (FR-19, D2: loaded in advance, shown on choice)', () => {
+  it('loads the other parent family in advance, but draws it only when chosen', async () => {
     const { calls, result } = setup();
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    expect(calls).not.toContain('F2');
+    await waitFor(() => expect(calls).toContain('F2'));
+    await waitFor(() => expect(result.current.parentBusy).toBe(false));
+
+    expect(calls.filter((id) => id === 'F2')).toHaveLength(1);
+    expect(hasCard(result.current.family, 'F2')).toBe(false);
+    expect(hasParents(result.current.family, 'F1+M1')).toBe(true);
 
     act(() => result.current.cycleParentFamilies('R', 2));
     expect(hasParents(result.current.family, 'F2+M2')).toBe(true);
-
-    await waitFor(() => expect(result.current.parentBusy).toBe(false));
     expect(calls.filter((id) => id === 'F2')).toHaveLength(1);
-    expect(calls.filter((id) => id === 'M2')).toHaveLength(1);
   });
 
   it('does not request the same parents again when cycling back and forth', async () => {
     const { calls, result } = setup();
-    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitFor(() => expect(calls).toContain('F2'));
+    await waitFor(() => expect(result.current.parentBusy).toBe(false));
 
     act(() => result.current.cycleParentFamilies('R', 2));
-    await waitFor(() => expect(result.current.parentBusy).toBe(false));
     act(() => result.current.cycleParentFamilies('R', 2));
     act(() => result.current.cycleParentFamilies('R', 2));
     await waitFor(() => expect(result.current.parentBusy).toBe(false));
 
     expect(calls.filter((id) => id === 'F2')).toHaveLength(1);
-    expect(hasParents(result.current.family, 'F2+M2')).toBe(true);
+    expect(calls.filter((id) => id === 'M2')).toHaveLength(1);
+  });
+
+  it('stops drawing the other family when the choice goes back (no leftover cards)', async () => {
+    const { result } = setup();
+    await waitFor(() => expect(result.current.parentBusy).toBe(false));
+
+    act(() => result.current.cycleParentFamilies('R', 2));
+    expect(hasCard(result.current.family, 'F2')).toBe(true);
+    act(() => result.current.cycleParentFamilies('R', 2));
+    expect(hasCard(result.current.family, 'F2')).toBe(false);
+    expect(hasParents(result.current.family, 'F1+M1')).toBe(true);
   });
 
   it('keeps a parent that cannot be loaded as a light card (FR-33)', async () => {
@@ -92,13 +108,11 @@ describe('parent families on press (FR-19, plan in 8-parent-families-button.md)'
       if (id === 'F2') throw new Error('transient');
       return people.get(id) ?? null;
     });
-    await waitFor(() => expect(result.current.status).toBe('ready'));
-
-    act(() => result.current.cycleParentFamilies('R', 2));
     await waitFor(() => expect(result.current.parentBusy).toBe(false));
 
+    act(() => result.current.cycleParentFamilies('R', 2));
     expect(hasParents(result.current.family, 'F2+M2')).toBe(true);
     expect(result.current.status).toBe('ready');
-    expect(result.current.family?.cards.some((card) => card.id === 'F2')).toBe(true);
+    expect(hasCard(result.current.family, 'F2')).toBe(true);
   });
 });

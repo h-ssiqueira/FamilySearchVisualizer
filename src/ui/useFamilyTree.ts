@@ -6,6 +6,7 @@ import {
   type Couple,
   type FamilyView,
   type PersonId,
+  type PersonRef,
   type PersonSource,
   type TreeNode,
   type ViewLevel,
@@ -43,7 +44,7 @@ export interface FamilyTreeState {
   busy: boolean;
   /** Relatives' details are still being fetched (V2, V3). */
   detailsBusy: boolean;
-  /** The parents of a chosen parent family are still being fetched (FR-19). */
+  /** The parents of the other parent families are still being fetched (FR-19). */
   parentBusy: boolean;
   canLoadMore: boolean;
   /** People whose details could not be loaded yet (FR-33). */
@@ -59,11 +60,17 @@ export interface FamilyTreeState {
   /** Shows the next family of a person on its card (OQ-25); `total` is the number of families. */
   cycleFamilies: (id: PersonId, total: number) => void;
   /**
-   * Shows the next parent family of a person (FR-19). The parents of that family are added to the
-   * tree at once as light cards, then their details are loaded, one request each, from the cache
-   * when known. A parent that cannot be loaded keeps its light card (FR-33).
+   * Shows the next parent family of a person (FR-19). The parents of every parent family are loaded
+   * in advance, once the tree is ready (D2); the family shown is drawn at once from what is loaded.
    */
   cycleParentFamilies: (id: PersonId, total: number) => void;
+}
+
+/** A parent placed on the tree by a parent family: its light card, its slot and its generation. */
+interface Placement {
+  ref: PersonRef;
+  slot: number;
+  generation: number;
 }
 
 /** The index of the parent family shown when nothing was chosen: the preferred one (FR-19). */
@@ -72,11 +79,40 @@ function defaultParentIndex(sets: Couple[]): number {
   return preferred ? sets.indexOf(preferred) : 0;
 }
 
-/** The tree with the alternate parents loaded on press: nodes the builder did not reach (FR-19). */
+/** The parent family shown for a person: the chosen one, or the default one. */
+function shownParentIndex(sets: Couple[], chosen: number | undefined): number {
+  if (chosen !== undefined && sets.length > 0) return chosen % sets.length;
+  return defaultParentIndex(sets);
+}
+
+/** The ids of the parents of the parent families shown, for every person with several (FR-19). */
+function shownParentIds(tree: ViewTree, parentChoices: ParentChoices): Set<PersonId> {
+  const ids = new Set<PersonId>();
+  for (const node of tree.nodes) {
+    if (!('parentSets' in node.person) || node.person.parentSets.length < 2) continue;
+    const sets = node.person.parentSets;
+    const set = sets[shownParentIndex(sets, parentChoices.get(node.id))];
+    if (!set) continue;
+    for (const partner of [set.partner1, set.partner2]) {
+      if (partner) ids.add(partner.id);
+    }
+  }
+  return ids;
+}
+
+/** The ids already on the tree, or already placed by a parent family. */
+function knownIds(tree: ViewTree | undefined, extra: ReadonlyMap<PersonId, TreeNode>): Set<PersonId> {
+  return new Set<PersonId>([
+    ...(tree?.nodes ?? []).map((node) => node.id),
+    ...extra.keys(),
+  ]);
+}
+
+/** The tree with the alternate parents shown for the families chosen (FR-19). */
 function withExtraNodes(tree: ViewTree, extra: ReadonlyMap<PersonId, TreeNode>): ViewTree {
   if (extra.size === 0) return tree;
-  const known = new Set(tree.nodes.map((node) => node.id));
-  const added = [...extra.values()].filter((node) => !known.has(node.id));
+  const present = new Set(tree.nodes.map((node) => node.id));
+  const added = [...extra.values()].filter((node) => !present.has(node.id));
   return added.length === 0 ? tree : { ...tree, nodes: [...tree.nodes, ...added] };
 }
 
@@ -133,9 +169,79 @@ export function useFamilyTree(options: FamilyTreeOptions): FamilyTreeState {
     return () => controller.abort();
   }, [rootId, source, target, run]);
 
+  /**
+   * Puts parents on the tree as light cards (drawn at once from the parent family), then loads
+   * their details, one request each, from the cache when known. A parent that cannot be loaded keeps
+   * its light card (FR-33); a session that ended is handled as everywhere (FR-04).
+   */
+  const placeParents = useCallback(
+    (placements: readonly Placement[]) => {
+      if (placements.length === 0) return;
+      setExtraNodes((previous) => {
+        const next = new Map(previous);
+        for (const { ref, slot, generation } of placements) {
+          next.set(ref.id, { id: ref.id, person: ref, generation, slot, role: 'ancestor' });
+        }
+        return next;
+      });
+      for (const { ref } of placements) pendingParents.current.add(ref.id);
+      setParentBusy(true);
+      for (const { ref } of placements) {
+        source
+          .getPerson(ref.id)
+          .then((person) => {
+            setExtraNodes((previous) => {
+              const current = previous.get(ref.id);
+              if (!current) return previous;
+              const next = new Map(previous);
+              next.set(ref.id, {
+                ...current,
+                person: person ?? { ...ref, unavailable: true },
+              });
+              return next;
+            });
+          })
+          .catch((caught: unknown) => {
+            if (caught instanceof SessionExpiredError) setError(caught);
+          })
+          .finally(() => {
+            pendingParents.current.delete(ref.id);
+            if (pendingParents.current.size === 0) setParentBusy(false);
+          });
+      }
+    },
+    [source],
+  );
+
+  // Preloading (D2): once the tree is ready, the parents of every parent family of the people on the
+  // tree are placed, so that choosing a family draws it at once. Parents already known are skipped.
+  useEffect(() => {
+    if (!tree || ancestorsBusy) return;
+    const known = knownIds(tree, extraNodes);
+    const placements: Placement[] = [];
+    for (const node of tree.nodes) {
+      if (!('parentSets' in node.person) || node.person.parentSets.length < 2) continue;
+      for (const set of node.person.parentSets) {
+        for (const { ref, slot } of assignParentSlots(set, node.slot)) {
+          if (known.has(ref.id) || pendingParents.current.has(ref.id)) continue;
+          known.add(ref.id);
+          placements.push({ ref, slot, generation: node.generation + 1 });
+        }
+      }
+    }
+    placeParents(placements);
+  }, [tree, ancestorsBusy, extraNodes, placeParents]);
+
+  // Only the parents of the families shown are drawn (FR-19): the others wait in the cache.
+  const visibleExtra = useMemo(() => {
+    if (!tree) return new Map<PersonId, TreeNode>();
+    const shown = shownParentIds(tree, parentChoices);
+    return new Map([...extraNodes].filter(([id]) => shown.has(id)));
+  }, [tree, parentChoices, extraNodes]);
+
   const combinedTree = useMemo(
-    () => (tree ? withExtraNodes(tree, extraNodes) : undefined),
-    [tree, extraNodes],
+    () => (tree ? withExtraNodes(tree, visibleExtra) : undefined),
+    [tree, visibleExtra],
   );
 
   const baseFamily = useMemo(
@@ -205,66 +311,20 @@ export function useFamilyTree(options: FamilyTreeOptions): FamilyTreeState {
       const node = tree?.nodes.find((candidate) => candidate.id === id);
       if (!node || !('parentSets' in node.person) || total < 2) return;
       const sets = node.person.parentSets;
-      const current = parentChoices.get(id) ?? defaultParentIndex(sets);
+      const current = shownParentIndex(sets, parentChoices.get(id));
       const next = (current + 1) % sets.length;
       setParentChoices((previous) => new Map(previous).set(id, next));
 
+      // Usually already loaded by the preload; any parent still missing is placed now.
       const chosen = sets[next];
       if (!chosen) return;
-      const knownIds = new Set<PersonId>([
-        ...(tree?.nodes ?? []).map((candidate) => candidate.id),
-        ...extraNodes.keys(),
-      ]);
-      const placements = assignParentSlots(chosen, node.slot).filter(
-        ({ ref }) => !knownIds.has(ref.id) && !pendingParents.current.has(ref.id),
-      );
-      if (placements.length === 0) return;
-
-      // The parents are drawn at once, as light cards from the parent family (no request needed).
-      setExtraNodes((previous) => {
-        const nextNodes = new Map(previous);
-        for (const { ref, slot } of placements) {
-          nextNodes.set(ref.id, {
-            id: ref.id,
-            person: ref,
-            generation: node.generation + 1,
-            slot,
-            role: 'ancestor',
-          });
-        }
-        return nextNodes;
-      });
-
-      // Then their details come in, one request each, from the cache when known.
-      for (const { ref } of placements) pendingParents.current.add(ref.id);
-      setParentBusy(true);
-      for (const { ref } of placements) {
-        source
-          .getPerson(ref.id)
-          .then((person) => {
-            setExtraNodes((previous) => {
-              const current = previous.get(ref.id);
-              if (!current) return previous;
-              const nextNodes = new Map(previous);
-              nextNodes.set(ref.id, {
-                ...current,
-                person: person ?? { ...ref, unavailable: true },
-              });
-              return nextNodes;
-            });
-          })
-          .catch((caught: unknown) => {
-            // A session that ended is handled like the rest of the app (FR-04); any other failure
-            // keeps the light card, so the person is still drawn (FR-33).
-            if (caught instanceof SessionExpiredError) setError(caught);
-          })
-          .finally(() => {
-            pendingParents.current.delete(ref.id);
-            if (pendingParents.current.size === 0) setParentBusy(false);
-          });
-      }
+      const known = knownIds(tree, extraNodes);
+      const placements: Placement[] = assignParentSlots(chosen, node.slot)
+        .filter(({ ref }) => !known.has(ref.id) && !pendingParents.current.has(ref.id))
+        .map(({ ref, slot }) => ({ ref, slot, generation: node.generation + 1 }));
+      placeParents(placements);
     },
-    [tree, parentChoices, extraNodes, source],
+    [tree, parentChoices, extraNodes, placeParents],
   );
 
   const family =
