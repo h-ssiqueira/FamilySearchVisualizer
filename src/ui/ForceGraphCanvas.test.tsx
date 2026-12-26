@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as graphLibrary from '3d-force-graph';
 import type { FamilyCard, PersonId } from '@/domain';
@@ -8,6 +8,8 @@ import { ForceGraphCanvas } from './ForceGraphCanvas';
 /** The library needs a real WebGL canvas: this fake records what the page asks of it. */
 vi.mock('3d-force-graph', () => {
   const instances: unknown[] = [];
+  /** What the export does, in order: `render` then `toBlob` (R-G10). */
+  const exportLog: string[] = [];
   class FakeForceGraph3D {
     cameraCalls: unknown[][] = [];
     destroyed = false;
@@ -38,6 +40,28 @@ vi.mock('3d-force-graph', () => {
     onNodeClick(handler: (node: object) => void): this {
       this.clickHandler = handler;
       return this;
+    }
+
+    renderer() {
+      return {
+        domElement: {
+          toBlob: (callback: (blob: Blob | null) => void) => {
+            exportLog.push('toBlob');
+            callback(null);
+          },
+        },
+        render: () => {
+          exportLog.push('render');
+        },
+      };
+    }
+
+    scene(): object {
+      return {};
+    }
+
+    camera(): object {
+      return {};
     }
 
     _destructor(): void {
@@ -87,7 +111,7 @@ vi.mock('3d-force-graph', () => {
       return this;
     }
   }
-  return { default: FakeForceGraph3D, instances };
+  return { default: FakeForceGraph3D, instances, exportLog };
 });
 
 /** The label sprite is a canvas texture in the browser; in the test it is a plain object. */
@@ -107,6 +131,10 @@ interface FakeGraph {
 
 function libraryInstances(): FakeGraph[] {
   return (graphLibrary as unknown as { instances: FakeGraph[] }).instances;
+}
+
+function exportLog(): string[] {
+  return (graphLibrary as unknown as { exportLog: string[] }).exportLog;
 }
 
 const card = (id: string): FamilyCard => ({
@@ -137,6 +165,7 @@ function view(focus?: { id: PersonId; nonce: number }, onSelect = vi.fn()) {
 
 beforeEach(() => {
   libraryInstances().length = 0;
+  exportLog().length = 0;
 });
 
 afterEach(() => {
@@ -182,5 +211,11 @@ describe('ForceGraphCanvas (FR-40, FR-44)', () => {
     const { unmount } = render(view());
     unmount();
     expect(libraryInstances()[0]?.destroyed).toBe(true);
+  });
+
+  it('draws the scene right before the PNG is read, so the file is not blank (R-G10)', () => {
+    render(view());
+    fireEvent.click(screen.getByRole('button', { name: 'Export as PNG' }));
+    expect(exportLog()).toEqual(['render', 'toBlob']);
   });
 });
