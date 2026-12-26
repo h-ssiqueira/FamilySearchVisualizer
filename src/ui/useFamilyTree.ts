@@ -22,6 +22,7 @@ import {
   type FamilyChoices,
   type ParentChoices,
 } from '@/tree';
+import { PARENT_CHUNK_SIZE, chunked } from './chunks';
 
 /** Generations loaded automatically; the user asks for more (SDD FR-12, OQ-02). */
 export const INITIAL_GENERATIONS = 4;
@@ -61,7 +62,8 @@ export interface FamilyTreeState {
   cycleFamilies: (id: PersonId, total: number) => void;
   /**
    * Shows the next parent family of a person (FR-19). The parents of every parent family are loaded
-   * in advance, once the tree is ready (D2); the family shown is drawn at once from what is loaded.
+   * in advance, once the tree is ready (D2), in chunks of PARENT_CHUNK_SIZE; the family shown is drawn
+   * at once from what is loaded.
    */
   cycleParentFamilies: (id: PersonId, total: number) => void;
 }
@@ -170,9 +172,10 @@ export function useFamilyTree(options: FamilyTreeOptions): FamilyTreeState {
   }, [rootId, source, target, run]);
 
   /**
-   * Puts parents on the tree as light cards (drawn at once from the parent family), then loads
-   * their details, one request each, from the cache when known. A parent that cannot be loaded keeps
-   * its light card (FR-33); a session that ended is handled as everywhere (FR-04).
+   * Puts parents on the tree as light cards (drawn at once from the parent family), then loads their
+   * details in chunks of PARENT_CHUNK_SIZE: the next chunk starts when the previous one is done, so a
+   * large tree does not overload FamilySearch (R-09). A parent that cannot be loaded keeps its light
+   * card (FR-33); a session that ended is handled as everywhere (FR-04).
    */
   const placeParents = useCallback(
     (placements: readonly Placement[]) => {
@@ -186,29 +189,40 @@ export function useFamilyTree(options: FamilyTreeOptions): FamilyTreeState {
       });
       for (const { ref } of placements) pendingParents.current.add(ref.id);
       setParentBusy(true);
-      for (const { ref } of placements) {
-        source
-          .getPerson(ref.id)
-          .then((person) => {
-            setExtraNodes((previous) => {
-              const current = previous.get(ref.id);
-              if (!current) return previous;
-              const next = new Map(previous);
-              next.set(ref.id, {
-                ...current,
-                person: person ?? { ...ref, unavailable: true },
+
+      const loadParent = (ref: PersonRef): Promise<void> =>
+        Promise.resolve()
+          .then(() => source.getPerson(ref.id))
+          .then(
+            (person) => {
+              setExtraNodes((previous) => {
+                const current = previous.get(ref.id);
+                if (!current) return previous;
+                const next = new Map(previous);
+                next.set(ref.id, {
+                  ...current,
+                  person: person ?? { ...ref, unavailable: true },
+                });
+                return next;
               });
-              return next;
-            });
-          })
-          .catch((caught: unknown) => {
-            if (caught instanceof SessionExpiredError) setError(caught);
-          })
+            },
+            (caught: unknown) => {
+              if (caught instanceof SessionExpiredError) setError(caught);
+            },
+          )
           .finally(() => {
             pendingParents.current.delete(ref.id);
             if (pendingParents.current.size === 0) setParentBusy(false);
           });
-      }
+
+      void (async () => {
+        for (const chunk of chunked(
+          placements.map((placement) => placement.ref),
+          PARENT_CHUNK_SIZE,
+        )) {
+          await Promise.all(chunk.map(loadParent));
+        }
+      })();
     },
     [source],
   );
