@@ -71,7 +71,8 @@
   },
   "families": {
     "cycle": "Mostrar outra família ({{shown}} de {{total}})",
-    "parentCycle": "Mostrar outra família de pais ({{shown}} de {{total}})"
+    "parentCycle": "Mostrar outra família de pais ({{shown}} de {{total}})",
+    "parentEmpty": "Nenhum pai está registrado nesta família."
   },
   "config": {
     "heading": "Problema de configuração",
