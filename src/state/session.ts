@@ -1,5 +1,4 @@
 import { tokenStore } from '@/auth';
-import { relayStore } from '@/relay/relayStore';
 import { personCache } from './cache';
 import { viewStore } from './viewStore';
 
@@ -16,7 +15,6 @@ export function isSessionExpired(): boolean {
  */
 export function expireSession(): void {
   tokenStore.clear();
-  relayStore.disconnect();
   expired = true;
 }
 
@@ -24,7 +22,6 @@ export function expireSession(): void {
 export function signOut(): void {
   tokenStore.clear();
   personCache.clear();
-  relayStore.disconnect();
   viewStore.clear();
   expired = false;
 }
