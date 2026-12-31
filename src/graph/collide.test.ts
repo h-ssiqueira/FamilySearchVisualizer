@@ -1,36 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { boxCollisionForce, type CollideNode } from './collide';
+import { sphereCollisionForce, type SphereNode } from './collide';
 
-const box = (x: number, y: number): CollideNode => ({ x, y, width: 250, height: 90 });
+const sphere = (x: number, y: number, z: number): SphereNode => ({ x, y, z });
 
-describe('box collision force (design section 4)', () => {
-  it('pushes two overlapping cards apart along the axis with the smaller overlap', () => {
-    const force = boxCollisionForce();
-    const a = box(0, 0);
-    const b = box(10, 0);
+describe('sphere collision force, 3D (design section 4, TC-101)', () => {
+  it('pushes two nodes closer than the minimum distance apart, along the line between them', () => {
+    const force = sphereCollisionForce(12, 6);
+    const a = sphere(0, 0, 0);
+    const b = sphere(10, 0, 0);
     force.initialize([a, b]);
-    force(1);
-    expect(a.vy ?? 0).toBeLessThan(0);
-    expect(b.vy ?? 0).toBeGreaterThan(0);
+    force();
+    expect((b.x ?? 0) - (a.x ?? 0)).toBeGreaterThanOrEqual(29.99);
+    expect(a.y).toBe(0);
+    expect(a.z).toBe(0);
   });
 
-  it('leaves cards that do not overlap alone', () => {
-    const force = boxCollisionForce();
-    const a = box(0, 0);
-    const b = box(1000, 0);
+  it('leaves nodes that are far apart alone', () => {
+    const force = sphereCollisionForce(12, 6);
+    const a = sphere(0, 0, 0);
+    const b = sphere(0, 0, 500);
     force.initialize([a, b]);
-    force(1);
-    expect(a.vx).toBeUndefined();
-    expect(b.vx).toBeUndefined();
-    expect(a.vy).toBeUndefined();
+    force();
+    expect(a.z).toBe(0);
+    expect(b.z).toBe(500);
   });
 
-  it('keeps a margin between cards', () => {
-    const force = boxCollisionForce(8);
-    const a = box(0, 0);
-    const b = box(0, 95);
+  it('separates two nodes at the very same place', () => {
+    const force = sphereCollisionForce(12, 6);
+    const a = sphere(0, 0, 0);
+    const b = sphere(0, 0, 0);
     force.initialize([a, b]);
-    force(1);
-    expect(a.vy ?? 0).toBeLessThan(0);
+    force();
+    expect(b.x ?? 0).not.toBe(a.x ?? 0);
   });
 });
